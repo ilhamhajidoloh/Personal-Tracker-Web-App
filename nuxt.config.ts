@@ -132,6 +132,9 @@ export default defineNuxtConfig({
     },
     workbox: {
       navigateFallback: undefined,
+      cleanupOutdatedCaches: true,
+      clientsClaim: true,
+      skipWaiting: true,
       globPatterns: ['**/*.{js,css,html,png,svg,ico}']
     },
     devOptions: {
