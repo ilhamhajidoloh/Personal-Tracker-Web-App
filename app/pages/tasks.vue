@@ -14,7 +14,7 @@
             <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight mt-1">งานและการบ้าน</h1>
             <div class="flex flex-wrap gap-2 mt-4">
               <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">ทั้งหมด <b class="num">{{ tasks.length }}</b></span>
-              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">ค้างส่ง <b class="num">{{ pendingTasks.length }}</b></span>
+              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">ยังไม่เสร็จ <b class="num">{{ pendingTasks.length }}</b></span>
               <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">ด่วน <b class="num">{{ urgentTasks.length }}</b></span>
               <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">เสร็จ <b class="num">{{ completedTasks.length }}</b></span>
             </div>
@@ -355,14 +355,15 @@
                   </div>
                 </div>
                 <div>
-                  <p class="text-[11px] font-semibold mb-1.5 px-1" style="color: var(--text-muted);">กำหนดส่ง *</p>
+                  <p class="text-[11px] font-semibold mb-1.5 px-1" style="color: var(--text-muted);">กำหนดส่ง (ถ้าทราบ)</p>
                   <input
                     v-model="form.deadline"
                     type="datetime-local"
-                    required
                     class="w-full text-sm px-4 py-3 rounded-2xl outline-none"
                     style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--text-primary);"
                   />
+                  <button v-if="form.deadline" type="button" class="text-xs font-semibold mt-2 px-1" style="color: var(--brand);" @click="form.deadline = ''">ล้างวันส่ง</button>
+                  <p class="text-[11px] mt-1.5 px-1" style="color: var(--text-muted);">ยังไม่ทราบวันส่ง เว้นว่างไว้แล้วมาเพิ่มภายหลังได้</p>
                 </div>
 
                 <button
@@ -425,7 +426,7 @@ type AssignmentTask = {
   userId: string
   title: string
   subject?: string
-  deadline: string
+  deadline: string | null
   isUrgent: boolean
   isCompleted: boolean
 }
@@ -521,7 +522,7 @@ const completionPercent = computed(() =>
 
 const filterOptions = computed<{ label: string; value: FilterType; count: number }[]>(() => [
   { label: 'ทั้งหมด', value: 'all', count: tasks.value.length },
-  { label: 'ค้างส่ง', value: 'pending', count: pendingTasks.value.length },
+  { label: 'ยังไม่เสร็จ', value: 'pending', count: pendingTasks.value.length },
   { label: '🔥 งานด่วน', value: 'urgent', count: urgentTasks.value.length },
   { label: 'เสร็จแล้ว', value: 'completed', count: completedTasks.value.length },
 ])
@@ -588,8 +589,8 @@ const normalizeBangkokDateTimeLocal = (value: string) => {
   return `${year}-${month}-${day}T${hour}:${minute}:${second.padStart(2, '0')}`
 }
 
-const formatDeadline = (dateStr: string) => {
-  if (!dateStr) return '-'
+const formatDeadline = (dateStr: string | null) => {
+  if (!dateStr) return 'ยังไม่มีกำหนดส่ง'
   try {
     // Keep the list and edit form on one Bangkok-local representation.
     const localValue = toBangkokDateTimeLocal(dateStr)
@@ -612,6 +613,7 @@ const formatDeadline = (dateStr: string) => {
 
 const getDeadlineStyle = (item: AssignmentTask) => {
   if (item.isCompleted) return { color: 'var(--text-muted)' }
+  if (!item.deadline) return { color: 'var(--text-muted)' }
   try {
     const d = new Date(item.deadline)
     const now = new Date()
@@ -696,11 +698,7 @@ const openCreateTaskModal = () => {
   } else {
     subjectMode.value = 'custom'
   }
-  // Default to tomorrow 17:00
-  const now = new Date()
-  now.setDate(now.getDate() + 1)
-  now.setHours(17, 0, 0, 0)
-  form.deadline = toBangkokDateTimeLocal(now)
+  form.deadline = ''
   form.isUrgent = false
   isModalOpen.value = true
 }
@@ -726,11 +724,7 @@ const openEditTaskModal = (item: AssignmentTask) => {
     subjectMode.value = scheduleCourses.value.length > 0 ? 'schedule' : 'custom'
   }
 
-  try {
-    form.deadline = toBangkokDateTimeLocal(item.deadline)
-  } catch {
-    form.deadline = item.deadline
-  }
+  form.deadline = item.deadline ? toBangkokDateTimeLocal(item.deadline) : ''
   form.isUrgent = item.isUrgent
   isModalOpen.value = true
 }
@@ -743,12 +737,10 @@ const closeModal = () => {
 const submitTask = async () => {
   if (isSubmitting.value) return
   if (!form.title.trim()) { toastWarning('กรุณาระบุชื่องาน'); return }
-  if (!form.deadline) { toastWarning('กรุณาระบุวันกำหนดส่ง'); return }
-
   isSubmitting.value = true
   try {
-    const deadline = normalizeBangkokDateTimeLocal(form.deadline)
-    if (!deadline) { toastWarning('รูปแบบวันกำหนดส่งไม่ถูกต้อง'); return }
+    const deadline = form.deadline ? normalizeBangkokDateTimeLocal(form.deadline) : null
+    if (form.deadline && !deadline) { toastWarning('รูปแบบวันกำหนดส่งไม่ถูกต้อง'); return }
     const body = {
       title: form.title.trim(),
       subject: form.subject.trim() || null,

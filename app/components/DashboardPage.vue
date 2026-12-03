@@ -751,7 +751,7 @@
                         </span>
                       </div>
                       <p class="text-[11px] mt-0.5 truncate" style="color: var(--text-muted);">
-                        กำหนดส่ง: {{ formatTaskDeadline(task.deadline) }}
+                        {{ task.deadline ? `กำหนดส่ง: ${formatTaskDeadline(task.deadline)}` : 'ยังไม่มีกำหนดส่ง' }}
                       </p>
                     </div>
                   </div>
@@ -776,7 +776,7 @@
                 </div>
 
                 <!-- Countdown Time & Progress Bar Section -->
-                <div class="mt-3 pt-2.5 border-t" style="border-color: var(--border-subtle);">
+                <div v-if="task.deadline" class="mt-3 pt-2.5 border-t" style="border-color: var(--border-subtle);">
                   <div class="flex items-center justify-between text-[11px] font-bold mb-1.5">
                     <div class="flex items-center gap-1.5 min-w-0" :style="{ color: getTaskCountdownDetails(task).color }">
                       <svg class="w-3.5 h-3.5 shrink-0 animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1223,7 +1223,7 @@ type TaskRow = {
   userId: string
   title: string
   subject: string | null
-  deadline: string
+  deadline: string | null
   isUrgent: boolean
   isCompleted: boolean
 }
@@ -1825,8 +1825,8 @@ const dashboardTasks = computed(() => {
   return tasks.value
     .filter(t => !t.isCompleted)
     .sort((a, b) => {
-      const aMs = new Date(a.deadline).getTime()
-      const bMs = new Date(b.deadline).getTime()
+      const aMs = a.deadline ? new Date(a.deadline).getTime() : Infinity
+      const bMs = b.deadline ? new Date(b.deadline).getTime() : Infinity
       const aOverdue = aMs < nowMs
       const bOverdue = bMs < nowMs
       if (aOverdue !== bOverdue) return aOverdue ? -1 : 1

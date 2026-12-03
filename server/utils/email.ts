@@ -56,7 +56,7 @@ export type TodoEmailPayload = {
 export type TaskEmailPayload = {
   title: string
   courseName?: string | null
-  deadline: string
+  deadline?: string | null
   isUrgent?: boolean
 }
 
@@ -469,9 +469,10 @@ export const buildTodoReminderEmail = (payload: TodoEmailPayload, appUrl?: strin
 }
 
 export const buildTaskReminderEmail = (payload: TaskEmailPayload, appUrl?: string) => {
+  const actionText = payload.deadline ? 'แจ้งเตือนงาน' : 'บันทึกงานที่ยังไม่มีกำหนดส่ง'
   const html = wrapEmailLayout(`
     <span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4);">
-      🚨 แจ้งเตือนงานใกล้ครบกำหนด
+      📝 ${actionText}
     </span>
     <h2 style="margin: 0 0 8px; font-size: 20px; color: #ffffff; font-weight: 800;">
       ${payload.title}
@@ -485,7 +486,7 @@ export const buildTaskReminderEmail = (payload: TaskEmailPayload, appUrl?: strin
       </div>` : ''}
       <div class="item-row">
         <span class="item-label">⏰ กำหนดส่ง</span>
-        <span class="item-val" style="color: #f87171;">${formatThaiDate(payload.deadline)}</span>
+        <span class="item-val" style="color: #f87171;">${payload.deadline ? formatThaiDate(payload.deadline) : 'ยังไม่มีกำหนดส่ง'}</span>
       </div>
       <div class="item-row">
         <span class="item-label">🔥 ระดับความเร่งด่วน</span>
@@ -497,14 +498,14 @@ export const buildTaskReminderEmail = (payload: TaskEmailPayload, appUrl?: strin
   `, appUrl)
 
   const text = [
-    `🚨 [MyLife] แจ้งเตือนงานใกล้ครบกำหนด: ${payload.title}`,
+    `📝 [MyLife] ${actionText}: ${payload.title}`,
     payload.courseName ? `📚 วิชา: ${payload.courseName}` : '',
-    `⏰ กำหนดส่ง: ${formatThaiDate(payload.deadline)}`,
+    `⏰ กำหนดส่ง: ${payload.deadline ? formatThaiDate(payload.deadline) : 'ยังไม่มีกำหนดส่ง'}`,
     `\nเปิดแอป MyLife: ${appUrl || 'http://localhost:3000'}`,
   ].filter(Boolean).join('\n')
 
   return {
-    subject: `🚨 [MyLife] แจ้งเตือนงานใกล้กำหนดส่ง: ${payload.title}`,
+    subject: `📝 [MyLife] ${actionText}: ${payload.title}`,
     html,
     text,
   }
