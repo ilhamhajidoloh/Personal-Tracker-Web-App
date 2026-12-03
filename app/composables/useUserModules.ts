@@ -80,6 +80,9 @@ const enabledModulesState = ref<AppModuleId[]>([...DEFAULT_MODULE_IDS])
 const isInitialized = ref(false)
 const isSyncingWithDb = ref(false)
 const activeUserId = ref<string | null>(null)
+const syncedUserId = ref<string | null>(null)
+let inFlightSyncPromise: Promise<void> | null = null
+let watcherUserIdTracker: string | null | undefined = undefined
 
 export const getStorageKey = (userId: string) => `mylife_enabled_modules_${userId}`
 
@@ -95,47 +98,69 @@ export const useUserModules = () => {
   const { apiFetch } = useBackendApi()
 
   const syncFromBackend = async () => {
-    const userId = currentUser.value?.userId
+    const userId = currentUser.value?.userId ?? null
     const token = currentUser.value?.token
     if (!userId || !token) return
+    if (inFlightSyncPromise) return inFlightSyncPromise
 
-    try {
-      isSyncingWithDb.value = true
-      const res = await apiFetch<{ enabledModules?: string; modules?: AppModuleId[] }>('/api/Auth/modules')
-      let modules: AppModuleId[] = []
-      if (Array.isArray(res?.modules) && res.modules.length > 0) {
-        modules = getValidModuleIds(res.modules)
-      } else if (typeof res?.enabledModules === 'string') {
-        modules = getValidModuleIds(res.enabledModules.split(','))
-      }
+    inFlightSyncPromise = (async () => {
+      try {
+        isSyncingWithDb.value = true
+        const res = await apiFetch<{ enabledModules?: string; modules?: AppModuleId[] }>('/api/Auth/modules')
 
-      if (modules.length > 0) {
-        enabledModulesState.value = modules
-        activeUserId.value = userId
-        isInitialized.value = true
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(getStorageKey(userId), JSON.stringify(modules))
+        // Ignore response if user logged out or switched accounts while request was in flight
+        if ((currentUser.value?.userId ?? null) !== userId) return
+
+        let modules: AppModuleId[] = []
+        if (Array.isArray(res?.modules) && res.modules.length > 0) {
+          modules = getValidModuleIds(res.modules)
+        } else if (typeof res?.enabledModules === 'string') {
+          modules = getValidModuleIds(res.enabledModules.split(','))
         }
+
+        syncedUserId.value = userId
+        if (modules.length > 0) {
+          enabledModulesState.value = modules
+          activeUserId.value = userId
+          isInitialized.value = true
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(getStorageKey(userId), JSON.stringify(modules))
+          }
+        }
+      } catch (e) {
+        // Mark as attempted for this userId so failed/CORS requests do not retry in a loop
+        syncedUserId.value = userId
+        console.warn('[useUserModules] Background sync from DB skipped or failed:', e)
+      } finally {
+        isSyncingWithDb.value = false
+        inFlightSyncPromise = null
       }
-    } catch (e) {
-      // Keep local cached preference if network or backend sync fails
-      console.warn('[useUserModules] Background sync from DB skipped or failed:', e)
-    } finally {
-      isSyncingWithDb.value = false
-    }
+    })()
+
+    return inFlightSyncPromise
   }
 
   const initModules = () => {
     if (typeof window === 'undefined') return
-    const userId = currentUser.value?.userId
+    const userId = currentUser.value?.userId ?? null
 
     // Module preferences belong to an authenticated account only. In particular,
     // do not use a shared fallback key: that would leak one account's choice to
     // the next account that signs in on the same browser.
     if (!userId) {
-      activeUserId.value = null
-      enabledModulesState.value = [...DEFAULT_MODULE_IDS]
-      isInitialized.value = false
+      if (activeUserId.value !== null || isInitialized.value) {
+        activeUserId.value = null
+        syncedUserId.value = null
+        enabledModulesState.value = [...DEFAULT_MODULE_IDS]
+        isInitialized.value = false
+      }
+      return
+    }
+
+    if (isInitialized.value && activeUserId.value === userId) {
+      if (syncedUserId.value !== userId) {
+        syncFromBackend()
+      }
       return
     }
 
@@ -147,22 +172,26 @@ export const useUserModules = () => {
           enabledModulesState.value = modules
           activeUserId.value = userId
           isInitialized.value = true
-          // Reconcile with Oracle DB asynchronously in background
-          syncFromBackend()
+          if (syncedUserId.value !== userId) {
+            syncFromBackend()
+          }
           return
         }
       }
       enabledModulesState.value = [...DEFAULT_MODULE_IDS]
       activeUserId.value = userId
       isInitialized.value = true
-      // Fetch from DB
-      syncFromBackend()
+      if (syncedUserId.value !== userId) {
+        syncFromBackend()
+      }
     } catch (e) {
       console.error('Failed to parse saved modules:', e)
       enabledModulesState.value = [...DEFAULT_MODULE_IDS]
       activeUserId.value = userId
       isInitialized.value = true
-      syncFromBackend()
+      if (syncedUserId.value !== userId) {
+        syncFromBackend()
+      }
     }
   }
 
@@ -198,13 +227,9 @@ export const useUserModules = () => {
     }
   }
 
+  // Keep isModuleEnabled pure (no state mutations) because it is called inside
+  // computed() and template expressions; mutating refs here causes render loops.
   const isModuleEnabled = (id: AppModuleId): boolean => {
-    if (
-      (!isInitialized.value || activeUserId.value !== currentUser.value?.userId) &&
-      typeof window !== 'undefined'
-    ) {
-      initModules()
-    }
     return enabledModulesState.value.includes(id)
   }
 
@@ -249,11 +274,13 @@ export const useUserModules = () => {
     return saveModules([...DEFAULT_MODULE_IDS])
   }
 
-  // Watch user change to reload user-specific preferences
+  // Watch user change once to reload user-specific preferences
   if (typeof window !== 'undefined') {
     watch(
-      () => currentUser.value?.userId,
-      () => {
+      () => currentUser.value?.userId ?? null,
+      (newUserId) => {
+        if (watcherUserIdTracker === newUserId && isInitialized.value) return
+        watcherUserIdTracker = newUserId
         initModules()
       },
       { immediate: true }
