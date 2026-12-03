@@ -530,9 +530,9 @@ const handleLogout = async () => {
     signOut()
     resetBooks()
 
-    // Use a hard replace navigation so logout never stalls on SPA route
-    // transitions or in-flight watchers, and all client state starts clean.
+    // Allow the logout modal to paint before triggering hard navigation.
     if (import.meta.client) {
+      await new Promise((resolve) => setTimeout(resolve, 60))
       window.location.replace('/login')
       return
     }
