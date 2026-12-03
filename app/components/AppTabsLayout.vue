@@ -523,38 +523,25 @@ const isRouteActive = (to?: RouteLocationRaw) => {
 const handleLogout = async () => {
   if (isLoggingOut.value) return
 
-  // Show overlay immediately
   isLoggingOut.value = true
   closeMenus()
 
-  // Give UI time to render the overlay
-  await new Promise((resolve) => setTimeout(resolve, 50))
-
   try {
-    // 1. Clear session first
     signOut()
     resetBooks()
 
-    // 2. Force clear cookie immediately
+    // Use a hard replace navigation so logout never stalls on SPA route
+    // transitions or in-flight watchers, and all client state starts clean.
     if (import.meta.client) {
-      document.cookie = 'auth_session=; Max-Age=0; Path=/; SameSite=Lax'
+      window.location.replace('/login')
+      return
     }
 
-    // 3. Wait a bit to ensure cookie is cleared and user sees the logout message
-    await new Promise((resolve) => setTimeout(resolve, 300))
-
-    // 4. Do a full page reload to the root to clear all state
-    if (import.meta.client) {
-      window.location.href = '/'
-    } else {
-      await navigateTo('/', { replace: true, external: true })
-    }
+    await navigateTo('/login', { replace: true })
+    isLoggingOut.value = false
   } catch (error) {
     console.error('Logout error:', error)
-    // Even if there's an error, force reload
-    if (import.meta.client) {
-      window.location.href = '/'
-    }
+    isLoggingOut.value = false
   }
 }
 

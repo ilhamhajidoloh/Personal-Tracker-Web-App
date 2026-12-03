@@ -2567,6 +2567,7 @@ const payDashboardRecurring = async (item: BackendRecurringExpense) => {
 }
 
 watch(selectedBookId, () => {
+  if (!currentUser.value?.token) return
   if (isModuleEnabled('cashflow')) {
     loadTransactions()
     loadRecurringExpenses()
