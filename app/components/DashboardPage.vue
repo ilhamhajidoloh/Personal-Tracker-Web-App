@@ -3,47 +3,25 @@
     <AppTabsLayout>
       <div class="w-full max-w-7xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
         <!-- ========================================================
-             1. EXECUTIVE HERO HEADER
+             1. HEADER + SUMMARY STRIP
              ======================================================== -->
-        <section
-          class="relative overflow-hidden rounded-3xl p-5 sm:p-7 md:p-8 border shadow-sm transition-all duration-300"
-          style="
-            background: color-mix(in srgb, var(--bg-card) 95%, var(--brand-soft));
-            border-color: var(--border-default);
-          "
-        >
-          <!-- Subtle Glow Accents -->
-          <div class="absolute -top-24 -right-24 w-80 h-80 rounded-full blur-[80px] opacity-20 pointer-events-none" style="background: var(--brand);"></div>
-          <div class="absolute -bottom-24 left-1/3 w-64 h-64 rounded-full blur-[70px] opacity-15 pointer-events-none" style="background: var(--ink-teal);"></div>
-
-          <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
-            <!-- Greeting & Info -->
-            <div class="space-y-1.5">
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border shadow-xs" style="background: var(--bg-elevated); border-color: var(--border-subtle); color: var(--text-secondary);">
-                <span class="w-2 h-2 rounded-full" style="background: var(--ink-emerald);"></span>
-                <span>{{ todayText }}</span>
-                <span style="color: var(--text-muted);">•</span>
-                <span class="tabular font-medium" style="color: var(--text-muted);">อัปเดต {{ lastUpdateTime }}</span>
-              </div>
-              <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight" style="color: var(--text-primary);">
-                {{ greetingText }}, <span style="color: var(--brand-ink);">{{ userDisplayName }}</span>
-              </h1>
-              <p class="text-xs sm:text-sm font-medium" style="color: var(--text-secondary);">
-                ภาพรวมสถานะการเงิน การเรียน และภารกิจประจำวันของคุณ
+        <section>
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div class="space-y-1">
+              <p class="text-xs font-medium tabular t-muted">
+                {{ todayText }} · อัปเดต {{ lastUpdateTime }}
               </p>
+              <h1 class="text-2xl sm:text-3xl font-bold tracking-tight t-primary">
+                {{ greetingText }}, <span class="t-brand">{{ userDisplayName }}</span>
+              </h1>
             </div>
 
-            <!-- Quick Action Buttons -->
-            <div class="flex items-center gap-2.5 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
               <NuxtLink
                 v-if="isModuleEnabled('cashflow')"
                 to="/cashflow"
-                class="px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-sm transition-all duration-200 flex items-center gap-2 active:scale-95 hover:shadow-md"
-                style="
-                  background: var(--brand);
-                  color: var(--brand-on);
-                  box-shadow: 0 4px 12px -2px var(--brand);
-                "
+                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex items-center gap-2 active:scale-95"
+                style="background: var(--brand); color: var(--brand-on);"
               >
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -55,12 +33,7 @@
               <NuxtLink
                 v-if="isModuleEnabled('study-schedule')"
                 to="/study-schedule"
-                class="px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold border transition-all duration-200 flex items-center gap-2 active:scale-95"
-                style="
-                  background: var(--bg-card);
-                  border-color: var(--border-default);
-                  color: var(--text-primary);
-                "
+                class="panel px-4 py-2.5 !rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 active:scale-95 t-primary"
               >
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="3" y="4" width="18" height="17" rx="2" />
@@ -72,8 +45,7 @@
               <button
                 type="button"
                 @click="refreshOverview"
-                class="p-2.5 rounded-2xl border transition-all active:scale-95"
-                style="background: var(--bg-card); border-color: var(--border-default); color: var(--text-muted);"
+                class="panel p-2.5 !rounded-xl active:scale-95 t-muted"
                 title="รีเฟรชข้อมูล"
                 aria-label="รีเฟรชข้อมูล"
               >
@@ -85,83 +57,87 @@
             </div>
           </div>
 
-          <!-- Quick Stats Cards Row -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-6">
-            <!-- Balance Highlight -->
+          <!-- Summary strip: three numbers in one band, not three cards -->
+          <div
+            class="mt-5 grid grid-cols-1 sm:grid-flow-col sm:auto-cols-fr gap-px overflow-hidden rounded-2xl border"
+            style="background: var(--border-subtle); border-color: var(--border-subtle);"
+          >
             <NuxtLink
               v-if="isModuleEnabled('cashflow')"
               to="/cashflow"
-              class="p-4 sm:p-5 rounded-2xl border transition-all duration-200 group hover:shadow-md hover:-translate-y-0.5"
-              style="background: var(--bg-card); border-color: var(--border-subtle);"
+              class="px-5 py-3.5 transition-colors hover:brightness-[0.98]"
+              style="background: var(--bg-card);"
             >
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold" style="color: var(--text-muted);">คงเหลือสุทธิ</span>
-                <span
-                  class="px-2 py-0.5 rounded-full text-[11px] font-bold"
-                  :style="remainingBalance >= 0 ? { background: 'rgba(34, 197, 94, 0.1)', color: 'var(--ink-emerald)' } : { background: 'rgba(239, 68, 68, 0.1)', color: 'var(--ink-rose)' }"
-                >
-                  {{ remainingBalance >= 0 ? 'สถานะปกติ' : 'ยอดติดลบ' }}
-                </span>
-              </div>
-              <div class="mt-2 flex items-baseline gap-1">
-                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular" :style="remainingBalance < 0 ? { color: 'var(--ink-rose)' } : { color: 'var(--text-primary)' }">
-                  {{ formatCurrency(remainingBalance) }}
-                </span>
-              </div>
-              <p class="text-[11px] mt-1 truncate" style="color: var(--text-secondary);">
-                {{ selectedBook ? `สมุด: ${selectedBook.name}` : 'รวมทุกสมุดบัญชี' }}
+              <span class="text-xs font-semibold t-muted">คงเหลือสุทธิ</span>
+              <p class="mt-0.5 text-2xl font-bold tracking-tight tabular" :style="{ color: remainingBalance < 0 ? 'var(--ink-rose)' : 'var(--text-primary)' }">
+                {{ formatCurrency(remainingBalance) }}
+              </p>
+              <p class="text-[11px] truncate t-secondary">
+                {{ overspentAmount > 0 ? `เกินงบ ${formatCurrency(overspentAmount)}` : (selectedBook ? `สมุด: ${selectedBook.name}` : 'รวมทุกสมุดบัญชี') }}
               </p>
             </NuxtLink>
 
-            <!-- Schedule Highlight -->
             <NuxtLink
               v-if="isModuleEnabled('study-schedule')"
               to="/study-schedule"
-              class="p-4 sm:p-5 rounded-2xl border transition-all duration-200 group hover:shadow-md hover:-translate-y-0.5"
-              style="background: var(--bg-card); border-color: var(--border-subtle);"
+              class="px-5 py-3.5 transition-colors hover:brightness-[0.98]"
+              style="background: var(--bg-card);"
             >
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold" style="color: var(--text-muted);">ตารางวันนี้</span>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background: var(--brand-soft); color: var(--brand-ink);">
-                  {{ isInActiveTerm ? 'ในภาคเรียน' : 'ปิดภาคเรียน' }}
-                </span>
-              </div>
-              <div class="mt-2 flex items-baseline gap-1.5">
-                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--text-primary);">
-                  {{ todaysStudyClasses.length }}
-                </span>
-                <span class="text-xs font-bold" style="color: var(--text-muted);">คาบเรียนวันนี้</span>
-              </div>
-              <p class="text-[11px] mt-1 truncate" style="color: var(--text-secondary);">
-                {{ activeTermName || 'ยังไม่มีภาคเรียนที่กำลังศึกษา' }}
+              <span class="text-xs font-semibold t-muted">คาบเรียนวันนี้</span>
+              <p class="mt-0.5 text-2xl font-bold tracking-tight tabular t-primary">
+                {{ todaysStudyClasses.length }} <span class="text-sm font-semibold t-muted">คาบ</span>
+              </p>
+              <p class="text-[11px] truncate t-secondary">
+                {{ isInActiveTerm ? (activeTermName || 'ในภาคเรียน') : 'ปิดภาคเรียน' }}
               </p>
             </NuxtLink>
 
-            <!-- Tasks & Todos Highlight -->
             <NuxtLink
               v-if="isModuleEnabled('tasks') || isModuleEnabled('todos')"
               :to="isModuleEnabled('tasks') ? '/tasks' : '/todos'"
-              class="p-4 sm:p-5 rounded-2xl border transition-all duration-200 group hover:shadow-md hover:-translate-y-0.5 sm:col-span-2 lg:col-span-1"
-              style="background: var(--bg-card); border-color: var(--border-subtle);"
+              class="px-5 py-3.5 transition-colors hover:brightness-[0.98]"
+              style="background: var(--bg-card);"
             >
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold" style="color: var(--text-muted);">สิ่งที่ต้องทำ & งานค้าง</span>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background: rgba(245, 158, 11, 0.1); color: var(--ink-amber);">
-                  ติดตาม
-                </span>
-              </div>
-              <div class="mt-2 flex items-baseline gap-1.5">
-                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--text-primary);">
-                  {{ dashboardTasks.length + dashboardTodos.length }}
-                </span>
-                <span class="text-xs font-bold" style="color: var(--text-muted);">รายการที่รออยู่</span>
-              </div>
-              <p class="text-[11px] mt-1 truncate" style="color: var(--text-secondary);">
-                {{ dashboardTasks.length > 0 ? `มีงานและการบ้าน ${dashboardTasks.length} รายการ` : 'งานประจำวันเรียบร้อย' }}
+              <span class="text-xs font-semibold t-muted">งานที่รออยู่</span>
+              <p class="mt-0.5 text-2xl font-bold tracking-tight tabular t-primary">
+                {{ dashboardTasks.length + dashboardTodos.length }} <span class="text-sm font-semibold t-muted">รายการ</span>
+              </p>
+              <p class="text-[11px] truncate t-secondary">
+                {{ dashboardTasks.length > 0 ? `งานและการบ้าน ${dashboardTasks.length} รายการ` : 'ไม่มีงานค้าง' }}
               </p>
             </NuxtLink>
           </div>
         </section>
+
+        <!-- Sub-tabs: one topic at a time -->
+        <div
+          role="tablist"
+          aria-label="หมวดของภาพรวม"
+          class="flex items-center gap-1 p-1 overflow-x-auto scrollbar-none rounded-2xl border"
+          style="background: var(--bg-elevated); border-color: var(--border-subtle);"
+        >
+          <button
+            v-for="item in availableTabs"
+            :key="item.id"
+            type="button"
+            role="tab"
+            :aria-selected="tab === item.id"
+            @click="activeTab = item.id"
+            class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center justify-center gap-2 transition-all duration-150 select-none"
+            :style="tab === item.id
+              ? { background: 'var(--bg-card)', color: 'var(--brand-ink)', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }
+              : { color: 'var(--text-muted)' }"
+          >
+            <span>{{ item.label }}</span>
+            <span
+              v-if="item.count > 0"
+              class="min-w-[1.25rem] px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular text-center"
+              :style="tab === item.id ? { background: 'var(--brand-soft)', color: 'var(--brand-ink)' } : { background: 'var(--bg-elevated-2)', color: 'var(--text-muted)' }"
+            >
+              {{ item.count }}
+            </span>
+          </button>
+        </div>
 
         <!-- Global Error Alert -->
         <Transition
@@ -184,7 +160,7 @@
         </Transition>
 
         <!-- Multi-Book Selector (Only if books available) -->
-        <div v-if="books.length" class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+        <div v-if="books.length" v-show="tab === 'finance'" class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
           <span class="text-xs font-bold shrink-0 mr-1" style="color: var(--text-muted);">สมุด:</span>
           <button
             type="button"
@@ -220,31 +196,130 @@
              ======================================================== -->
         <div class="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-start">
           <!-- ----------------------------------------------------
+               TODAY: focus + timeline (span-12)
+               ---------------------------------------------------- -->
+          <article v-show="tab === 'today'" class="panel md:col-span-12 overflow-hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+              <!-- Focus: what matters right now -->
+              <div
+                class="p-5 sm:p-6 border-b lg:border-b-0 lg:border-r flex flex-col"
+                style="background: var(--brand-soft); border-color: var(--border-subtle);"
+              >
+                <p class="text-xs font-bold t-brand">{{ focusLabel }}</p>
+
+                <template v-if="focusItem">
+                  <h2 class="mt-2 text-xl sm:text-2xl font-bold leading-snug t-primary">
+                    {{ focusItem.title }}
+                  </h2>
+                  <p class="mt-1 text-sm t-secondary">
+                    {{ focusItem.timeLabel }} · {{ agendaKindLabel[focusItem.kind] }} · {{ focusItem.meta }}
+                  </p>
+                  <p v-if="focusCountdown" class="mt-4 text-2xl sm:text-3xl font-bold tabular t-brand">
+                    {{ focusCountdown }}
+                  </p>
+                  <div class="mt-auto pt-5 flex items-center gap-2">
+                    <NuxtLink
+                      :to="focusItem.to"
+                      class="px-3.5 py-2 rounded-xl text-xs font-bold active:scale-95 transition-all"
+                      style="background: var(--brand); color: var(--brand-on);"
+                    >
+                      เปิดดู
+                    </NuxtLink>
+                    <button
+                      v-if="hasAgendaAction(focusItem)"
+                      type="button"
+                      @click="runAgendaAction(focusItem)"
+                      class="px-3.5 py-2 rounded-xl text-xs font-bold border active:scale-95 transition-all"
+                      style="background: var(--bg-card); border-color: var(--border-default); color: var(--text-primary);"
+                    >
+                      {{ agendaActionLabel(focusItem) }}
+                    </button>
+                  </div>
+                </template>
+
+                <template v-else>
+                  <h2 class="mt-2 text-xl sm:text-2xl font-bold leading-snug t-primary">
+                    {{ isAgendaLoading ? 'กำลังโหลด…' : 'วันนี้โล่งแล้ว' }}
+                  </h2>
+                  <p class="mt-1 text-sm t-secondary">
+                    {{ isAgendaLoading ? 'กำลังรวบรวมรายการของวันนี้' : 'ไม่มีคาบเรียน งาน หรือนัดหมายที่ต้องจัดการในตอนนี้' }}
+                  </p>
+                </template>
+              </div>
+
+              <!-- Timeline -->
+              <div class="p-5 sm:p-6">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-base font-bold tracking-tight t-primary">ลำดับของวันนี้</h2>
+                  <span class="text-xs font-semibold tabular t-muted">{{ todayAgenda.length }} รายการ</span>
+                </div>
+
+                <p v-if="!agendaVisible.length" class="py-8 text-center text-xs t-muted">
+                  {{ isAgendaLoading ? 'กำลังโหลดข้อมูล…' : 'ยังไม่มีรายการสำหรับวันนี้' }}
+                </p>
+
+                <ol v-else class="mt-2 divide-y" style="border-color: var(--border-subtle);">
+                  <li
+                    v-for="item in agendaVisible"
+                    :key="item.key"
+                    class="flex items-center gap-3 py-2.5 transition-opacity"
+                    :class="{ 'opacity-45': item.tone === 'done' }"
+                    style="border-color: var(--border-subtle);"
+                  >
+                    <span
+                      class="w-14 shrink-0 text-xs font-semibold tabular"
+                      :style="{ color: item.tone === 'urgent' ? 'var(--ink-rose)' : 'var(--text-muted)' }"
+                    >
+                      {{ item.timeLabel }}
+                    </span>
+                    <span class="w-2 h-2 rounded-full shrink-0" :style="{ background: agendaDotColor(item) }"></span>
+                    <NuxtLink :to="item.to" class="min-w-0 flex-1">
+                      <p class="text-sm font-semibold truncate t-primary" :class="{ 'line-through': item.tone === 'done' }">
+                        {{ item.title }}
+                      </p>
+                      <p class="text-[11px] truncate t-muted">
+                        {{ agendaKindLabel[item.kind] }} · {{ item.meta }}
+                      </p>
+                    </NuxtLink>
+                    <span v-if="item.tone === 'live'" class="text-[10px] font-bold shrink-0" style="color: var(--ink-emerald);">
+                      ตอนนี้
+                    </span>
+                    <button
+                      v-if="hasAgendaAction(item)"
+                      type="button"
+                      @click="runAgendaAction(item)"
+                      class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border shrink-0 transition-all active:scale-95 hover:border-emerald-500 hover:text-emerald-500"
+                      style="background: var(--bg-card); border-color: var(--border-default); color: var(--text-secondary);"
+                    >
+                      {{ agendaActionLabel(item) }}
+                    </button>
+                  </li>
+                </ol>
+
+                <p v-if="todayAgenda.length > agendaVisible.length" class="pt-2 text-center text-[11px] t-muted">
+                  และอีก {{ todayAgenda.length - agendaVisible.length }} รายการ
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <!-- ----------------------------------------------------
                CASHFLOW: Balance & Dual-Bar Chart (span-8)
                ---------------------------------------------------- -->
           <article
             v-if="isModuleEnabled('cashflow')"
-            class="md:col-span-12 lg:col-span-8 p-5 sm:p-6 rounded-3xl border shadow-sm transition-all duration-200"
-            style="background: var(--bg-card); border-color: var(--border-default);"
+            v-show="tab === 'finance'"
+            class="panel md:col-span-12 lg:col-span-8 p-5 sm:p-6"
           >
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--border-subtle);">
               <div>
                 <div class="flex items-center gap-2">
-                  <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--brand-ink);">
-                    Cashflow Overview
-                  </span>
+                  <h2 class="text-base font-bold tracking-tight t-primary">กระแสเงินสด</h2>
                   <span v-if="selectedBook" class="text-xs px-2 py-0.5 rounded-md" style="background: var(--bg-elevated); color: var(--text-muted);">
                     {{ selectedBook.name }}
                   </span>
                 </div>
-                <div class="flex items-baseline gap-3 mt-1">
-                  <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular" :style="remainingBalance < 0 ? { color: 'var(--ink-rose)' } : { color: 'var(--text-primary)' }">
-                    {{ formatCurrency(remainingBalance) }}
-                  </span>
-                  <span class="text-xs font-semibold" style="color: var(--text-secondary);">
-                    {{ overspentAmount > 0 ? `เกินงบ ${formatCurrency(overspentAmount)}` : remainingProgressText }}
-                  </span>
-                </div>
+                <p class="mt-0.5 text-xs t-secondary">{{ overspentAmount > 0 ? `เกินงบ ${formatCurrency(overspentAmount)}` : remainingProgressText }}</p>
               </div>
 
               <!-- Time Range Selector -->
@@ -307,13 +382,13 @@
                     <!-- Income bar -->
                     <div
                       class="w-full max-w-[12px] sm:max-w-[16px] rounded-t-md transition-all duration-300"
-                      style="background: linear-gradient(180deg, var(--ink-emerald), color-mix(in srgb, var(--ink-emerald) 60%, transparent));"
+                      style="background: var(--ink-emerald);"
                       :style="{ height: `${Math.max(bar.incomeHeight, 4)}%` }"
                     ></div>
                     <!-- Expense bar -->
                     <div
                       class="w-full max-w-[12px] sm:max-w-[16px] rounded-t-md transition-all duration-300"
-                      style="background: linear-gradient(180deg, var(--ink-rose), color-mix(in srgb, var(--ink-rose) 60%, transparent));"
+                      style="background: var(--ink-rose);"
                       :style="{ height: `${Math.max(bar.expenseHeight, 4)}%` }"
                     ></div>
                   </div>
@@ -355,14 +430,11 @@
                ---------------------------------------------------- -->
           <article
             v-if="isModuleEnabled('cashflow')"
-            class="md:col-span-12 lg:col-span-4 p-5 sm:p-6 rounded-3xl border shadow-sm transition-all duration-200"
-            style="background: var(--bg-card); border-color: var(--border-default);"
+            v-show="tab === 'finance'"
+            class="panel md:col-span-12 lg:col-span-4 p-5 sm:p-6"
           >
             <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-subtle);">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--brand-ink);">
-                  Breakdown
-                </span>
                 <h2 class="text-base font-bold tracking-tight mt-0.5" style="color: var(--text-primary);">
                   สัดส่วนรายจ่าย
                 </h2>
@@ -435,14 +507,11 @@
                ---------------------------------------------------- -->
           <article
             v-if="isModuleEnabled('cashflow')"
-            class="md:col-span-12 lg:col-span-5 p-5 sm:p-6 rounded-3xl border shadow-sm transition-all duration-200"
-            style="background: var(--bg-card); border-color: var(--border-default);"
+            v-show="tab === 'finance'"
+            class="panel md:col-span-12 lg:col-span-5 p-5 sm:p-6"
           >
             <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-subtle);">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--brand-ink);">
-                  Transactions
-                </span>
                 <h2 class="text-base font-bold tracking-tight mt-0.5" style="color: var(--text-primary);">
                   รายการล่าสุด
                 </h2>
@@ -503,14 +572,11 @@
                ---------------------------------------------------- -->
           <article
             v-if="isModuleEnabled('cashflow')"
-            class="md:col-span-6 lg:col-span-3 p-5 sm:p-6 rounded-3xl border shadow-sm transition-all duration-200"
-            style="background: var(--bg-card); border-color: var(--border-default);"
+            v-show="tab === 'finance'"
+            class="panel md:col-span-6 lg:col-span-3 p-5 sm:p-6"
           >
             <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-subtle);">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--ink-amber);">
-                  Recurring
-                </span>
                 <h2 class="text-base font-bold tracking-tight mt-0.5" style="color: var(--text-primary);">
                   รายจ่ายประจำ
                 </h2>
@@ -576,14 +642,11 @@
                ---------------------------------------------------- -->
           <article
             v-if="isModuleEnabled('study-schedule')"
-            class="md:col-span-6 lg:col-span-4 p-5 sm:p-6 rounded-3xl border shadow-sm transition-all duration-200"
-            style="background: var(--bg-card); border-color: var(--border-default);"
+            v-show="tab === 'today'"
+            class="panel md:col-span-6 lg:col-span-4 p-5 sm:p-6"
           >
             <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-subtle);">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--brand-ink);">
-                  Study Schedule
-                </span>
                 <h2 class="text-base font-bold tracking-tight mt-0.5" style="color: var(--text-primary);">
                   {{ isInActiveTerm ? 'ตารางเรียนวันนี้' : 'ตารางเรียน' }}
                 </h2>
@@ -685,14 +748,11 @@
                ---------------------------------------------------- -->
           <article
             v-if="isModuleEnabled('tasks') || isModuleEnabled('todos')"
-            class="md:col-span-12 lg:col-span-7 p-5 sm:p-6 rounded-3xl border shadow-sm transition-all duration-200"
-            style="background: var(--bg-card); border-color: var(--border-default);"
+            v-show="tab === 'work'"
+            class="panel md:col-span-12 lg:col-span-7 p-5 sm:p-6"
           >
             <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-subtle);">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--brand-ink);">
-                  Action Queue
-                </span>
                 <h2 class="text-base font-bold tracking-tight mt-0.5" style="color: var(--text-primary);">
                   งานและการบ้านที่ต้องติดตาม
                 </h2>
@@ -896,14 +956,11 @@
                ---------------------------------------------------- -->
           <article
             v-if="isModuleEnabled('events')"
-            class="md:col-span-12 lg:col-span-5 p-5 sm:p-6 rounded-3xl border shadow-sm transition-all duration-200"
-            style="background: var(--bg-card); border-color: var(--border-default);"
+            v-show="tab === 'work'"
+            class="panel md:col-span-12 lg:col-span-5 p-5 sm:p-6"
           >
             <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-subtle);">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--brand-ink);">
-                  Calendar
-                </span>
                 <h2 class="text-base font-bold tracking-tight mt-0.5" style="color: var(--text-primary);">
                   กิจกรรมที่กำลังจะมาถึง
                 </h2>
@@ -991,18 +1048,11 @@
                ---------------------------------------------------- -->
           <article
             v-if="isModuleEnabled('notes')"
-            class="md:col-span-12 lg:col-span-12 p-5 sm:p-6 rounded-3xl border shadow-sm transition-all duration-200"
-            style="background: var(--bg-card); border-color: var(--border-default);"
+            v-show="tab === 'notes'"
+            class="panel md:col-span-12 lg:col-span-12 p-5 sm:p-6"
           >
             <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b" style="border-color: var(--border-subtle);">
               <div class="min-w-0">
-                <span class="text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5" style="color: var(--brand-ink);">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <path d="M14 2v6h6M8 13h8M8 17h5" />
-                  </svg>
-                  Reminder Notes
-                </span>
                 <h2 class="text-base font-bold tracking-tight mt-0.5" style="color: var(--text-primary);">
                   Note & การแจ้งเตือน
                 </h2>
@@ -1171,6 +1221,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { getTodayTH, nowTH } from '~/utils/date'
 import { useFinanceBooks } from '~/composables/useFinanceBooks'
+import { createCourseColorResolver } from '~/utils/courseColor'
 
 const { isModuleEnabled, allModules, enabledModules } = useUserModules()
 
@@ -1257,31 +1308,8 @@ const userDisplayName = computed(() => currentUser.value?.fullName?.trim() || cu
 
 const lastUpdateTime = ref(nowTH().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.')
 
-const courseColorMap: Record<string, number> = {
-  'โครงสร้างข้อมูล': 0,
-  'ปฏิบัติการเว็บ': 1,
-  'แคลคูลัส': 1,
-  'ภาษาอังกฤษ': 2,
-  'ระบบฐานข้อมูล': 3,
-  'เครือข่าย': 4,
-}
-
-const courseColorIndex = (name: string) => {
-  const trimmed = name.trim()
-  if (courseColorMap[trimmed] !== undefined) {
-    return courseColorMap[trimmed]
-  }
-  for (const [key, val] of Object.entries(courseColorMap)) {
-    if (trimmed.includes(key) || key.includes(trimmed)) return val
-  }
-  let hash = 0
-  for (let i = 0; i < trimmed.length; i += 1) {
-    hash = ((hash * 31) + trimmed.charCodeAt(i)) >>> 0
-  }
-  return hash % 5
-}
-
-const courseTint = (name: string) => ['var(--brand)', 'var(--ink-emerald)', 'var(--ink-amber)', 'var(--brand-2)', 'var(--ink-rose)'][courseColorIndex(name)]
+// Same colours as the study-schedule page (user's saved colour, otherwise automatic)
+const courseTint = computed(() => createCourseColorResolver(academicTerms.value.flatMap((term) => term.courses)))
 
 const transactions = ref<TransactionRow[]>([])
 const studySchedules = ref<StudyScheduleRow[]>([])
@@ -1614,6 +1642,7 @@ type BackendCourse = {
   dayOfWeek: string
   startTime: string
   endTime: string
+  colorHex?: string | null
 }
 
 type BackendTerm = {
@@ -2723,6 +2752,257 @@ const getDashboardNoteCountdownStyle = (note: DashboardNoteRow) => {
   }
 }
 
+// ===== Today agenda: merges every module into one chronological list =====
+type AgendaKind = 'class' | 'task' | 'todo' | 'bill' | 'event' | 'note'
+type AgendaTone = 'normal' | 'urgent' | 'live' | 'done'
+type AgendaItem = {
+  key: string
+  kind: AgendaKind
+  sortKey: number
+  timeLabel: string
+  title: string
+  meta: string
+  tone: AgendaTone
+  to: string
+  refId?: string
+  recurring?: BackendRecurringExpense
+}
+
+const agendaKindLabel: Record<AgendaKind, string> = {
+  class: 'คาบเรียน',
+  task: 'งาน',
+  todo: 'To-do',
+  bill: 'รายจ่ายประจำ',
+  event: 'กิจกรรม',
+  note: 'โน้ตเตือน',
+}
+
+// Sort keys: minutes-of-day for timed items; these sit before them.
+const AGENDA_OVERDUE = -2
+const AGENDA_ALL_DAY = -1
+const AGENDA_VISIBLE_LIMIT = 10
+
+const bkkDateKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' })
+
+const bkkMinutes = (d: Date) => {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Asia/Bangkok',
+  }).format(d).split(':')
+  return Number(h) * 60 + Number(m)
+}
+
+const minutesToLabel = (m: number) => `${padZero(Math.floor(m / 60))}:${padZero(m % 60)}`
+
+const nowMinutes = computed(() => (currentTime.value.getHours() * 60) + currentTime.value.getMinutes())
+
+const todayAgenda = computed<AgendaItem[]>(() => {
+  const items: AgendaItem[] = []
+  const today = getTodayTH()
+  const nowMs = currentTime.value.getTime()
+
+  if (isModuleEnabled('study-schedule') && isInActiveTerm.value) {
+    for (const c of todaysStudyClasses.value) {
+      const status = getClassStatus(c)
+      items.push({
+        key: `class-${c.id}`,
+        kind: 'class',
+        sortKey: toMinutes(c.start_time),
+        timeLabel: formatTime(c.start_time),
+        title: c.course_name,
+        meta: `ถึง ${formatTime(c.end_time)} น.${c.location ? ` · ${c.location}` : ''}`,
+        tone: status === 'active' ? 'live' : status === 'finished' ? 'done' : 'normal',
+        to: '/study-schedule',
+        refId: c.id,
+      })
+    }
+  }
+
+  if (isModuleEnabled('tasks')) {
+    for (const t of tasks.value) {
+      if (t.isCompleted || !t.deadline) continue
+      const d = new Date(t.deadline)
+      if (Number.isNaN(d.getTime())) continue
+      const dayKey = bkkDateKey(d)
+      if (dayKey > today) continue
+      const overdue = d.getTime() < nowMs
+      const pastDay = dayKey < today
+      items.push({
+        key: `task-${t.id}`,
+        kind: 'task',
+        sortKey: pastDay ? AGENDA_OVERDUE : bkkMinutes(d),
+        timeLabel: pastDay ? 'ค้างอยู่' : minutesToLabel(bkkMinutes(d)),
+        title: t.title,
+        meta: `${overdue ? 'เลยกำหนดส่ง' : 'กำหนดส่ง'}${t.subject ? ` · ${t.subject}` : ''}`,
+        tone: overdue || t.isUrgent ? 'urgent' : 'normal',
+        to: '/tasks',
+        refId: t.id,
+      })
+    }
+  }
+
+  if (isModuleEnabled('todos')) {
+    for (const t of todos.value) {
+      if (t.status === 'completed' || !t.due_date || t.due_date > today) continue
+      const pastDay = t.due_date < today
+      items.push({
+        key: `todo-${t.id}`,
+        kind: 'todo',
+        sortKey: pastDay ? AGENDA_OVERDUE : AGENDA_ALL_DAY,
+        timeLabel: pastDay ? 'ค้างอยู่' : 'ทั้งวัน',
+        title: t.title,
+        meta: pastDay ? `เลยกำหนด ${formatDate(t.due_date)}` : (t.tag || 'ครบกำหนดวันนี้'),
+        tone: pastDay || t.priority === 'high' ? 'urgent' : 'normal',
+        to: '/todos',
+        refId: t.id,
+      })
+    }
+  }
+
+  const bill = isModuleEnabled('cashflow') ? nearestRecurringItemInfo.value : null
+  if (bill && bill.minDays <= 2) {
+    items.push({
+      key: `bill-${bill.item.id}`,
+      kind: 'bill',
+      sortKey: bill.minDays < 0 ? AGENDA_OVERDUE : bill.minDays === 0 ? AGENDA_ALL_DAY : bill.minDays * 1440,
+      timeLabel: bill.minDays < 0 ? 'ค้างอยู่' : bill.minDays === 0 ? 'ทั้งวัน' : `อีก ${bill.minDays} วัน`,
+      title: bill.item.title,
+      meta: `${formatCurrency(bill.item.amount)} · ${bill.dueLabel}`,
+      tone: bill.minDays <= 0 ? 'urgent' : 'normal',
+      to: '/cashflow',
+      recurring: bill.item,
+    })
+  }
+
+  if (isModuleEnabled('events')) {
+    for (const e of events.value) {
+      const endDate = e.end_date || e.start_date
+      if (e.start_date > today || endDate < today) continue
+      const { startMs, endMs } = getDashboardEventDateTimeBounds(e)
+      if (endMs < nowMs) continue
+      const allDay = e.event_type === 'same_day_all_day' || !e.start_time || e.start_date < today
+      items.push({
+        key: `event-${e.id}`,
+        kind: 'event',
+        sortKey: allDay ? AGENDA_ALL_DAY : toMinutes(e.start_time as string),
+        timeLabel: allDay ? 'ทั้งวัน' : formatTime(e.start_time as string),
+        title: e.title,
+        meta: allDay ? 'ตลอดวัน' : (e.end_time ? `ถึง ${formatTime(e.end_time)} น.` : 'วันนี้'),
+        tone: startMs <= nowMs ? 'live' : 'normal',
+        to: '/events',
+        refId: e.id,
+      })
+    }
+  }
+
+  if (isModuleEnabled('notes')) {
+    for (const n of dashboardAllNotes.value) {
+      if (!n.remindAt || n.reminderSentAt) continue
+      const d = parseNoteApiDate(n.remindAt)
+      if (Number.isNaN(d.getTime()) || bkkDateKey(d) !== today) continue
+      items.push({
+        key: `note-${n.id}`,
+        kind: 'note',
+        sortKey: bkkMinutes(d),
+        timeLabel: minutesToLabel(bkkMinutes(d)),
+        title: n.title,
+        meta: n.content ? n.content.slice(0, 40) : 'ตั้งเตือนไว้',
+        tone: d.getTime() < noteNowMs.value ? 'urgent' : 'normal',
+        to: '/notes',
+        refId: n.id,
+      })
+    }
+  }
+
+  return items.sort((a, b) => a.sortKey - b.sortKey)
+})
+
+const agendaVisible = computed(() => todayAgenda.value.slice(0, AGENDA_VISIBLE_LIMIT))
+
+const isAgendaLoading = computed(() =>
+  isScheduleLoading.value || isTasksLoading.value || isTodosLoading.value || isEventsLoading.value || isLoading.value,
+)
+
+// Live > overdue/urgent > next timed item > anything still open.
+const focusItem = computed<AgendaItem | null>(() => {
+  const list = todayAgenda.value
+  return list.find((i) => i.tone === 'live')
+    || list.find((i) => i.tone === 'urgent')
+    || list.find((i) => i.tone !== 'done' && i.sortKey >= nowMinutes.value)
+    || list.find((i) => i.tone !== 'done')
+    || null
+})
+
+const focusLabel = computed(() => {
+  const item = focusItem.value
+  if (!item) return 'วันนี้'
+  if (item.tone === 'live') return 'กำลังเกิดขึ้นตอนนี้'
+  if (item.tone === 'urgent') return 'ควรจัดการก่อน'
+  return 'ถัดไป'
+})
+
+const focusCountdown = computed(() => {
+  const item = focusItem.value
+  if (!item) return ''
+  if (item.kind === 'class' && (item.tone === 'live' || item.refId === nextStudyClassToday.value?.id)) {
+    return studyCountdownText.value
+  }
+  if (item.tone !== 'normal' || item.sortKey < 0 || item.sortKey >= 1440) return ''
+  const diff = item.sortKey - nowMinutes.value
+  if (diff <= 0) return 'ถึงเวลาแล้ว'
+  const h = Math.floor(diff / 60)
+  const m = diff % 60
+  return `อีก ${h > 0 ? `${h} ชม. ` : ''}${m} นาที`
+})
+
+const hasAgendaAction = (item: AgendaItem) => item.kind === 'task' || item.kind === 'todo' || item.kind === 'bill'
+const agendaActionLabel = (item: AgendaItem) => (item.kind === 'bill' ? 'จ่ายแล้ว' : '✓ เสร็จ')
+
+const runAgendaAction = (item: AgendaItem) => {
+  if (item.kind === 'task' && item.refId) return markTaskDone(item.refId)
+  if (item.kind === 'todo' && item.refId) return markTodoDone(item.refId)
+  if (item.kind === 'bill' && item.recurring) return payDashboardRecurring(item.recurring)
+}
+
+const agendaDotColors: Record<AgendaKind, string> = {
+  class: 'var(--brand)',
+  task: 'var(--ink-amber)',
+  todo: 'var(--ink-teal)',
+  bill: 'var(--ink-amber)',
+  event: 'var(--ink-teal)',
+  note: 'var(--brand-2)',
+}
+
+const agendaDotColor = (item: AgendaItem) => {
+  if (item.tone === 'urgent') return 'var(--ink-rose)'
+  if (item.tone === 'live') return 'var(--ink-emerald)'
+  return agendaDotColors[item.kind]
+}
+
+// ===== Sub-tabs =====
+type DashboardTab = 'today' | 'finance' | 'work' | 'notes'
+
+const activeTab = ref<DashboardTab>('today')
+
+const availableTabs = computed(() => {
+  const list: { id: DashboardTab; label: string; count: number }[] = [
+    { id: 'today', label: 'วันนี้', count: todayAgenda.value.filter((i) => i.tone !== 'done').length },
+  ]
+  if (isModuleEnabled('cashflow')) list.push({ id: 'finance', label: 'การเงิน', count: 0 })
+  if (isModuleEnabled('tasks') || isModuleEnabled('todos') || isModuleEnabled('events')) {
+    list.push({ id: 'work', label: 'งานและกิจกรรม', count: dashboardTasks.value.length + dashboardTodos.value.length })
+  }
+  if (isModuleEnabled('notes')) list.push({ id: 'notes', label: 'โน้ต', count: upcomingNotesCount.value })
+  return list
+})
+
+// Falls back to "today" if the active tab's module gets disabled.
+const tab = computed<DashboardTab>(() =>
+  availableTabs.value.some((i) => i.id === activeTab.value) ? activeTab.value : 'today',
+)
+
 const refreshOverview = async () => {
   const promises: Promise<any>[] = []
   if (isModuleEnabled('cashflow')) {
@@ -2771,3 +3051,16 @@ onUnmounted(() => {
   }
 })
 </script>
+
+<style scoped>
+/* One quiet surface for every card; hierarchy comes from the agenda panel, not from shadows. */
+.panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.25rem;
+}
+.t-primary { color: var(--text-primary); }
+.t-secondary { color: var(--text-secondary); }
+.t-muted { color: var(--text-muted); }
+.t-brand { color: var(--brand-ink); }
+</style>
