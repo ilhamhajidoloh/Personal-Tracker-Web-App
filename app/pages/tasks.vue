@@ -1,86 +1,62 @@
 <template>
   <AppTabsLayout>
-    <div class="mx-auto w-full max-w-[1100px] px-4 md:px-6 py-6 md:py-8 pb-28">
-      <!-- Hero -->
-      <header
-        class="relative overflow-hidden rounded-[28px] p-6 md:p-8"
-        style="background: linear-gradient(135deg, var(--brand) 0%, #6d4aff 100%); color: #ffffff;"
-      >
-        <div class="absolute -right-10 -top-10 w-48 h-48 rounded-full bg-white/10"></div>
-        <div class="absolute right-24 -bottom-16 w-40 h-40 rounded-full bg-white/10"></div>
-        <div class="relative flex items-center justify-between gap-6">
-          <div class="min-w-0">
-            <p class="text-[11px] font-bold tracking-[0.18em] uppercase opacity-80">Assignments</p>
-            <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight mt-1">งานและการบ้าน</h1>
-            <div class="flex flex-wrap gap-2 mt-4">
-              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">ทั้งหมด <b class="num">{{ tasks.length }}</b></span>
-              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">ยังไม่เสร็จ <b class="num">{{ pendingTasks.length }}</b></span>
-              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">ด่วน <b class="num">{{ urgentTasks.length }}</b></span>
-              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">เสร็จ <b class="num">{{ completedTasks.length }}</b></span>
-            </div>
-          </div>
-          <div class="relative w-24 h-24 md:w-28 md:h-28 shrink-0">
-            <svg viewBox="0 0 36 36" class="w-full h-full -rotate-90">
-              <circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="3" />
-              <circle
-                cx="18" cy="18" r="15.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"
-                :stroke-dasharray="`${completionPercent} 100`"
-                style="transition: stroke-dasharray .5s ease;"
-              />
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center">
-              <span class="num text-xl md:text-2xl font-extrabold leading-none">{{ completionPercent }}%</span>
-              <span class="text-[10px] opacity-80 mt-0.5">สำเร็จ</span>
-            </div>
-          </div>
-        </div>
+    <div class="mx-auto w-full max-w-[760px] px-4 md:px-6 py-6 md:py-8 pb-28">
+      <!-- Header: one line that answers "what is due" -->
+      <header class="px-1 pb-4">
+        <p class="text-xs font-semibold" style="color: var(--text-muted);">งานและการบ้าน · {{ todayLabel }}</p>
+        <h1 class="text-[26px] md:text-3xl font-extrabold tracking-tight leading-tight mt-1" style="color: var(--text-primary);">
+          <template v-if="todayCount">วันนี้มี <span :key="`t${todayCount}`" class="pop num">{{ todayCount }}</span> งาน</template>
+          <template v-else>วันนี้ไม่มีงานส่ง</template>
+          <br />
+          <span v-if="overdueCount" style="color: var(--ink-rose);">เลยกำหนด <span :key="`o${overdueCount}`" class="pop num">{{ overdueCount }}</span></span>
+          <span v-else style="color: var(--ink-emerald);">ไม่มีงานเลยกำหนด</span>
+        </h1>
+        <p class="text-[13px] mt-1.5" style="color: var(--text-secondary);">
+          ค้างทั้งหมด <span class="num">{{ pendingTasks.length }}</span> · เสร็จแล้ว <span class="num">{{ completedTasks.length }}</span>
+        </p>
       </header>
 
       <!-- Error -->
       <div
         v-if="errorMessage"
-        class="mt-4 rounded-2xl px-4 py-3 text-sm flex items-center gap-2 font-medium"
+        class="mb-4 rounded-2xl px-4 py-3 text-sm flex items-center gap-2 font-medium"
         style="background: rgba(182, 133, 42, 0.1); border: 1px solid rgba(182, 133, 42, 0.3); color: var(--ink-amber);"
       >
-        <span>⚠️</span><span>{{ errorMessage }}</span>
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /></svg>
+        <span>{{ errorMessage }}</span>
       </div>
 
-      <!-- Toolbar -->
-      <div class="mt-6 flex flex-col md:flex-row md:items-center gap-3">
-        <div class="relative flex-1">
-          <svg class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2" style="color: var(--text-muted);" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="ค้นหางาน หรือ วิชา..."
-            class="w-full text-sm pl-11 pr-4 py-3 rounded-full outline-none"
-            style="background: var(--bg-card); border: 1px solid var(--border-default); color: var(--text-primary);"
-          />
-        </div>
-        <div class="flex items-center gap-2">
-          <div class="flex p-1 rounded-full overflow-x-auto no-scrollbar" style="background: var(--bg-elevated); border: 1px solid var(--border-subtle);">
-            <button
-              v-for="filter in filterOptions"
-              :key="filter.value"
-              @click="activeFilter = filter.value"
-              class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all tap-scale"
-              :style="activeFilter === filter.value
-                ? { background: 'var(--bg-card)', color: 'var(--brand)', boxShadow: '0 1px 4px rgba(0,0,0,0.15)' }
-                : { color: 'var(--text-muted)' }"
-            >
-              {{ filter.label }} <span class="num opacity-70">{{ filter.count }}</span>
-            </button>
-          </div>
-          <button
-            @click="refreshData"
-            :disabled="isLoading"
-            class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 disabled:opacity-50 tap-scale"
-            style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--text-secondary);"
-            aria-label="รีเฟรช"
-          >
-            <svg class="w-4 h-4" :class="isLoading ? 'animate-spin' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg>
-          </button>
-        </div>
+      <!-- Search + refresh -->
+      <div class="flex items-center gap-2">
+        <label class="search flex-1">
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+          <input v-model="searchQuery" type="text" placeholder="ค้นหางาน หรือ วิชา..." />
+        </label>
+        <button
+          @click="refreshData"
+          :disabled="isLoading"
+          class="w-11 h-11 rounded-full flex items-center justify-center shrink-0 disabled:opacity-50 tap-scale"
+          style="background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--text-secondary);"
+          aria-label="รีเฟรช"
+        >
+          <svg class="w-4 h-4" :class="isLoading ? 'animate-spin' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5" /></svg>
+        </button>
+      </div>
+
+      <!-- Filter chips -->
+      <div class="chips no-scrollbar" role="tablist" aria-label="ตัวกรองงาน">
+        <button
+          v-for="filter in filterOptions"
+          :key="filter.value"
+          type="button"
+          role="tab"
+          :aria-selected="activeFilter === filter.value"
+          class="chip"
+          :class="{ on: activeFilter === filter.value }"
+          @click="activeFilter = filter.value"
+        >
+          {{ filter.label }}
+        </button>
       </div>
 
       <!-- Loading -->
@@ -89,84 +65,76 @@
         <p class="text-sm font-medium" style="color: var(--text-muted);">กำลังโหลดข้อมูลงาน...</p>
       </div>
 
-      <!-- Empty -->
-      <div v-else-if="!filteredTasks.length" class="mt-8 rounded-[28px] py-16 px-6 text-center" style="border: 2px dashed var(--border-default);">
-        <div class="text-4xl mb-3">📝</div>
-        <h3 class="text-base font-semibold" style="color: var(--text-primary);">ไม่พบรายการงาน</h3>
-        <p class="text-xs mt-1" style="color: var(--text-muted);">ลองเปลี่ยนตัวกรอง ค้นหาด้วยคำอื่น หรือเพิ่มงานใหม่</p>
+      <!-- First-time empty -->
+      <div v-else-if="!tasks.length" class="mt-8 rounded-[28px] py-16 px-6 text-center" style="border: 2px dashed var(--border-default);">
+        <svg class="w-10 h-10 mx-auto mb-3" style="color: var(--text-muted);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2M9 5h6M9 13l2 2 4-4" /></svg>
+        <h3 class="text-base font-semibold" style="color: var(--text-primary);">ยังไม่มีงาน</h3>
+        <p class="text-xs mt-1" style="color: var(--text-muted);">เพิ่มงานหรือการบ้านชิ้นแรกเพื่อเริ่มติดตามกำหนดส่ง</p>
         <button @click="openCreateTaskModal" class="mt-5 btn-primary text-xs py-2.5 px-5 rounded-full tap-scale">+ เพิ่มงานแรก</button>
       </div>
 
-      <!-- Card grid -->
-      <div v-else class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <article
-          v-for="item in filteredTasks"
-          :key="item.id"
-          class="relative rounded-3xl p-5 flex flex-col gap-3 transition-all hover:-translate-y-0.5"
-          :style="{
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-subtle)',
-            opacity: item.isCompleted ? 0.7 : 1,
-          }"
-        >
-          <span
-            class="absolute top-0 left-6 right-6 h-1 rounded-b-full"
-            :style="{ background: item.isCompleted ? 'var(--ink-emerald)' : isTaskUrgent(item) ? 'var(--ink-rose)' : 'var(--brand)' }"
-          ></span>
+      <!-- Timeline -->
+      <template v-else>
+        <TransitionGroup name="grp" tag="div">
+          <section v-for="(group, gi) in groups" :key="group.key" class="grp" :style="{ '--i': gi }">
+            <div class="grp-h">
+              <h2 :style="{ color: group.tone === 'late' ? 'var(--ink-rose)' : group.tone === 'today' ? 'var(--ink-orange)' : 'var(--text-primary)' }">{{ group.title }}</h2>
+              <span class="c num">{{ group.items.length }}</span>
+              <span class="line"></span>
+            </div>
+            <TransitionGroup name="row" tag="div" class="rows">
+              <TaskRow
+                v-for="item in group.items"
+                :key="item.id"
+                :title="item.title"
+                :subject="item.subject?.trim() || 'ทั่วไป'"
+                :color="subjectColor(item)"
+                :urgent="item.isUrgent"
+                :relative="relativeLabel(item)"
+                :secondary="secondaryLabel(item)"
+                :tone="toneOf(item)"
+                :completing="completingIds.has(item.id)"
+                @toggle="toggleTaskComplete(item)"
+                @menu="openMenu(item, $event)"
+              />
+            </TransitionGroup>
+          </section>
+        </TransitionGroup>
 
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <span class="text-[11px] px-2.5 py-1 rounded-full font-semibold truncate" style="background: var(--brand-soft); color: var(--brand);">
-              {{ item.subject || 'ทั่วไป' }}
-            </span>
-            <span v-if="isTaskUrgent(item) && !item.isCompleted" class="text-[11px] px-2.5 py-1 rounded-full font-bold shrink-0" style="background: rgba(208,39,72,0.12); color: var(--ink-rose);">
-              {{ item.isUrgent ? '🔥 ด่วน' : '⏰ ใกล้ส่ง (1 วัน)' }}
-            </span>
-            <span v-else-if="item.isCompleted" class="text-[11px] px-2.5 py-1 rounded-full font-bold shrink-0" style="background: rgba(16,185,129,0.12); color: var(--ink-emerald);">เสร็จแล้ว</span>
-          </div>
+        <div v-if="!groups.length" class="noresult">
+          {{ hasActiveFilter ? 'ไม่พบงานที่ตรงกับตัวกรอง' : 'ไม่มีงานค้างแล้ว' }}
+        </div>
 
-          <h3
-            class="text-[15px] font-bold leading-snug break-words"
-            :style="{ color: item.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)', textDecoration: item.isCompleted ? 'line-through' : 'none' }"
+        <!-- Completed fold -->
+        <template v-if="completedVisible.length">
+          <button
+            type="button"
+            class="fold"
+            :aria-expanded="showCompleted"
+            @click="showCompleted = !showCompleted"
           >
-            {{ item.title }}
-          </h3>
-
-          <div class="rounded-2xl px-3.5 py-2.5 text-[12px] flex items-center gap-2" style="background: var(--bg-elevated);">
-            <span>📅</span>
-            <span class="num font-medium" :style="getDeadlineStyle(item)">{{ formatDeadline(item.deadline) }}</span>
-          </div>
-
-          <div class="flex items-center gap-2 mt-auto pt-1">
-            <button
-              type="button"
-              @click="toggleTaskComplete(item)"
-              class="flex-1 py-2 rounded-full text-xs font-bold transition-all tap-scale"
-              :style="item.isCompleted
-                ? { background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-default)' }
-                : { background: 'var(--ink-emerald)', color: '#ffffff' }"
-            >
-              {{ item.isCompleted ? '↩ ทำต่อ' : '✓ เสร็จแล้ว' }}
-            </button>
-            <button
-              @click="openEditTaskModal(item)"
-              class="w-9 h-9 rounded-full flex items-center justify-center tap-scale"
-              style="background: var(--bg-elevated); color: var(--text-secondary);"
-              aria-label="แก้ไข"
-            >
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-            </button>
-            <button
-              @click="deleteTask(item.id)"
-              :disabled="deletingId === item.id"
-              class="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-50 tap-scale"
-              style="background: rgba(208,39,72,0.1); color: var(--ink-rose);"
-              aria-label="ลบ"
-            >
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"/></svg>
-            </button>
-          </div>
-        </article>
-      </div>
+            <span>เสร็จแล้ว</span>
+            <span class="num inline-flex items-center gap-1">
+              {{ completedVisible.length }}
+              <svg class="w-3.5 h-3.5 chev" :class="{ open: showCompleted }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+            </span>
+          </button>
+          <TransitionGroup v-if="showCompleted" name="row" tag="div" class="rows mt-3">
+            <TaskRow
+              v-for="item in completedVisible"
+              :key="item.id"
+              :title="item.title"
+              :subject="item.subject?.trim() || 'ทั่วไป'"
+              :color="subjectColor(item)"
+              :relative="completedLabel(item)"
+              tone="muted"
+              done
+              @toggle="toggleTaskComplete(item)"
+              @menu="openMenu(item, $event)"
+            />
+          </TransitionGroup>
+        </template>
+      </template>
     </div>
 
     <!-- Floating add button -->
@@ -174,9 +142,35 @@
       @click="openCreateTaskModal"
       class="fixed right-5 bottom-24 md:bottom-8 z-40 h-14 px-5 rounded-full btn-primary shadow-xl inline-flex items-center gap-2 text-sm font-bold tap-scale"
     >
-      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" /></svg>
       เพิ่มงาน
     </button>
+
+    <!-- Row menu -->
+    <Teleport to="body">
+      <Transition name="menu">
+        <div
+          v-if="menuTask"
+          data-task-menu
+          class="task-menu"
+          role="menu"
+          :style="{ top: menuPos.top + 'px', right: menuPos.right + 'px' }"
+        >
+          <button type="button" role="menuitem" @click="menuEdit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
+            แก้ไข
+          </button>
+          <button type="button" role="menuitem" @click="menuUrgent">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4m0 0h12l-2 4 2 4H5" /></svg>
+            {{ menuTask.isUrgent ? 'ยกเลิกงานด่วน' : 'ทำเครื่องหมายด่วน' }}
+          </button>
+          <button type="button" role="menuitem" class="danger" :disabled="deletingId === menuTask.id" @click="menuDelete">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" /></svg>
+            ลบ
+          </button>
+        </div>
+      </Transition>
+    </Teleport>
 
     <!-- Bottom sheet -->
     <Teleport to="body">
@@ -196,7 +190,7 @@
                     <h2 class="text-lg font-extrabold" style="color: var(--text-primary);">{{ editingId ? 'แก้ไขงาน' : 'งานใหม่' }}</h2>
                     <p class="text-xs mt-0.5" style="color: var(--text-muted);">{{ editingId ? 'ปรับปรุงข้อมูลงานและการบ้าน' : 'ใส่รายละเอียดงานที่ต้องทำ' }}</p>
                   </div>
-                  <button type="button" @click="closeModal" class="w-9 h-9 rounded-full flex items-center justify-center tap-scale" style="background: var(--bg-card); color: var(--text-muted);">✕</button>
+                  <button type="button" @click="closeModal" class="w-9 h-9 rounded-full flex items-center justify-center tap-scale" style="background: var(--bg-card); color: var(--text-muted);" aria-label="ปิด">✕</button>
                 </div>
               </div>
 
@@ -219,24 +213,22 @@
                       <button
                         type="button"
                         @click="subjectMode = 'schedule'"
-                        class="px-2.5 py-1 rounded-lg transition-all tap-scale flex items-center gap-1"
+                        class="px-2.5 py-1 rounded-lg transition-all tap-scale"
                         :style="subjectMode === 'schedule'
                           ? { background: 'var(--bg-card)', color: 'var(--brand)', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }
                           : { color: 'var(--text-muted)' }"
                       >
-                        <span>📚</span>
-                        <span>จากตารางเรียน</span>
+                        จากตารางเรียน
                       </button>
                       <button
                         type="button"
                         @click="subjectMode = 'custom'"
-                        class="px-2.5 py-1 rounded-lg transition-all tap-scale flex items-center gap-1"
+                        class="px-2.5 py-1 rounded-lg transition-all tap-scale"
                         :style="subjectMode === 'custom'
                           ? { background: 'var(--bg-card)', color: 'var(--brand)', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }
                           : { color: 'var(--text-muted)' }"
                       >
-                        <span>✍️</span>
-                        <span>เขียนใหม่</span>
+                        เขียนใหม่
                       </button>
                     </div>
                   </div>
@@ -374,7 +366,7 @@
                     ? { background: 'rgba(208,39,72,0.12)', color: 'var(--ink-rose)', border: '1px solid rgba(208,39,72,0.35)' }
                     : { background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)' }"
                 >
-                  <span>🔥 งานด่วน</span>
+                  <span>งานด่วน</span>
                   <span class="w-10 h-6 rounded-full relative transition-all" :style="{ background: form.isUrgent ? 'var(--ink-rose)' : 'var(--border-strong)' }">
                     <span class="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" :style="{ left: form.isUrgent ? '18px' : '2px' }"></span>
                   </span>
@@ -401,8 +393,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { getTodayTH } from '~/utils/date'
+import { createCourseColorResolver } from '~/utils/courseColor'
 
 type BackendCourse = {
   id: string
@@ -410,6 +403,7 @@ type BackendCourse = {
   courseCode: string
   courseName: string
   room: string | null
+  colorHex?: string | null
 }
 
 type BackendTerm = {
@@ -444,9 +438,10 @@ const isLoading = ref(true)
 const isSubmitting = ref(false)
 const deletingId = ref('')
 const errorMessage = ref('')
-type FilterType = 'all' | 'pending' | 'urgent' | 'completed'
+type FilterType = 'all' | 'urgent' | 'dated'
 const activeFilter = ref<FilterType>('all')
 const searchQuery = ref('')
+const showCompleted = ref(false)
 
 const isModalOpen = ref(false)
 const editingId = ref('')
@@ -496,59 +491,6 @@ const form = reactive({
   isUrgent: false,
 })
 
-const isTaskUrgent = (task: AssignmentTask): boolean => {
-  if (task.isCompleted) return false
-  // กรณี 1: ผู้ใช้กำหนดเองว่าเป็นงานด่วน
-  if (task.isUrgent) return true
-  // กรณี 2: ระยะเวลา deadline เหลือน้อยมาก (<= 1 วัน หรือ 24 ชั่วโมง ก่อนส่ง หรือเกินกำหนดแล้ว)
-  if (!task.deadline) return false
-  try {
-    const deadlineTime = new Date(task.deadline).getTime()
-    if (Number.isNaN(deadlineTime)) return false
-    const diffHours = (deadlineTime - Date.now()) / (1000 * 60 * 60)
-    return diffHours <= 24
-  } catch {
-    return false
-  }
-}
-
-const pendingTasks = computed(() => tasks.value.filter(t => !t.isCompleted))
-const urgentTasks = computed(() => tasks.value.filter(isTaskUrgent))
-const completedTasks = computed(() => tasks.value.filter(t => t.isCompleted))
-
-const completionPercent = computed(() =>
-  tasks.value.length ? Math.round((completedTasks.value.length / tasks.value.length) * 100) : 0,
-)
-
-const filterOptions = computed<{ label: string; value: FilterType; count: number }[]>(() => [
-  { label: 'ทั้งหมด', value: 'all', count: tasks.value.length },
-  { label: 'ยังไม่เสร็จ', value: 'pending', count: pendingTasks.value.length },
-  { label: '🔥 งานด่วน', value: 'urgent', count: urgentTasks.value.length },
-  { label: 'เสร็จแล้ว', value: 'completed', count: completedTasks.value.length },
-])
-
-const filteredTasks = computed(() => {
-  let list = tasks.value
-
-  if (activeFilter.value === 'pending') {
-    list = list.filter(t => !t.isCompleted)
-  } else if (activeFilter.value === 'urgent') {
-    list = list.filter(isTaskUrgent)
-  } else if (activeFilter.value === 'completed') {
-    list = list.filter(t => t.isCompleted)
-  }
-
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.trim().toLowerCase()
-    list = list.filter(t =>
-      t.title.toLowerCase().includes(q) ||
-      (t.subject && t.subject.toLowerCase().includes(q))
-    )
-  }
-
-  return list
-})
-
 const BANGKOK_TIME_ZONE = 'Asia/Bangkok'
 
 /** Convert an instant to the value required by a datetime-local input in Thailand. */
@@ -589,40 +531,274 @@ const normalizeBangkokDateTimeLocal = (value: string) => {
   return `${year}-${month}-${day}T${hour}:${minute}:${second.padStart(2, '0')}`
 }
 
-const formatDeadline = (dateStr: string | null) => {
-  if (!dateStr) return 'ยังไม่มีกำหนดส่ง'
-  try {
-    // Keep the list and edit form on one Bangkok-local representation.
-    const localValue = toBangkokDateTimeLocal(dateStr)
-    const [datePart, timePart] = localValue.split('T')
-    if (!datePart || !timePart) return dateStr
+/* ---------- Time buckets ----------
+ * Everything below compares Bangkok civil time (as pseudo-UTC milliseconds), so
+ * "today" / "tomorrow" match what the user sees on the wall clock in Thailand. */
 
-    const d = new Date(`${datePart}T00:00:00.000Z`)
-    if (Number.isNaN(d.getTime())) return dateStr
-    const thaiDate = d.toLocaleDateString('th-TH', {
-      timeZone: 'UTC',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    })
-    return `${thaiDate} ${timePart}`
-  } catch {
-    return dateStr
+const MINUTE_MS = 60_000
+const HOUR_MS = 3_600_000
+const DAY_MS = 86_400_000
+
+/** Re-evaluated every minute so countdowns ("อีก 5 ชม.") stay fresh. */
+const now = ref(Date.now())
+let nowTimer: ReturnType<typeof setInterval> | undefined
+
+const civilMs = (local: string) => {
+  const m = local.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/)
+  if (!m) return Number.NaN
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]))
+}
+
+const nowLocal = computed(() => toBangkokDateTimeLocal(new Date(now.value)))
+
+type Bucket = 'overdue' | 'today' | 'tomorrow' | 'week' | 'later' | 'none'
+
+type DeadlineInfo = {
+  bucket: Bucket
+  /** deadline - now, in ms (negative once overdue). Infinity when there is no deadline. */
+  diff: number
+  /** calendar days between today and the deadline day */
+  dayDiff: number
+  /** Bangkok civil "YYYY-MM-DDTHH:mm" */
+  local: string
+  /** sortable civil ms; Infinity when there is no deadline */
+  ms: number
+}
+
+const NO_DEADLINE: DeadlineInfo = { bucket: 'none', diff: Number.POSITIVE_INFINITY, dayDiff: 0, local: '', ms: Number.POSITIVE_INFINITY }
+
+const getDeadlineInfo = (task: AssignmentTask): DeadlineInfo => {
+  if (!task.deadline) return NO_DEADLINE
+  const local = toBangkokDateTimeLocal(task.deadline)
+  const ms = civilMs(local)
+  if (Number.isNaN(ms)) return NO_DEADLINE
+
+  const nowMs = civilMs(nowLocal.value)
+  const diff = ms - nowMs
+  const dayDiff = Math.floor(ms / DAY_MS) - Math.floor(nowMs / DAY_MS)
+
+  let bucket: Bucket
+  if (diff < 0) bucket = 'overdue'
+  else if (dayDiff <= 0) bucket = 'today'
+  else if (dayDiff === 1) bucket = 'tomorrow'
+  else if (dayDiff <= 7) bucket = 'week'
+  else bucket = 'later'
+
+  return { bucket, diff, dayDiff, local, ms }
+}
+
+const isTaskUrgent = (task: AssignmentTask): boolean => {
+  if (task.isCompleted) return false
+  // Case 1: the user marked it urgent
+  if (task.isUrgent) return true
+  // Case 2: due within 24 hours, or already overdue
+  const info = getDeadlineInfo(task)
+  return info.bucket === 'overdue' || info.diff <= DAY_MS
+}
+
+const formatCivilDate = (local: string, options: Intl.DateTimeFormatOptions) => {
+  const datePart = local.split('T')[0]
+  const d = new Date(`${datePart}T00:00:00.000Z`)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('th-TH', { timeZone: 'UTC', ...options })
+}
+
+/** The big text on the right: how long is left ("อีก 5 ชม.", "เลย 2 วัน"). */
+const relativeLabel = (task: AssignmentTask) => {
+  const info = getDeadlineInfo(task)
+  switch (info.bucket) {
+    case 'none':
+      return 'ไม่มีกำหนด'
+    case 'overdue': {
+      const over = -info.diff
+      if (over < HOUR_MS) return `เลย ${Math.max(1, Math.floor(over / MINUTE_MS))} นาที`
+      if (over < DAY_MS) return `เลย ${Math.floor(over / HOUR_MS)} ชม.`
+      return `เลย ${Math.floor(over / DAY_MS)} วัน`
+    }
+    case 'today':
+      if (info.diff < HOUR_MS) return `อีก ${Math.max(1, Math.ceil(info.diff / MINUTE_MS))} นาที`
+      return `อีก ${Math.floor(info.diff / HOUR_MS)} ชม.`
+    case 'tomorrow':
+      return 'พรุ่งนี้'
+    default:
+      return `อีก ${info.dayDiff} วัน`
   }
 }
 
-const getDeadlineStyle = (item: AssignmentTask) => {
-  if (item.isCompleted) return { color: 'var(--text-muted)' }
-  if (!item.deadline) return { color: 'var(--text-muted)' }
-  try {
-    const d = new Date(item.deadline)
-    const now = new Date()
-    if (d < now) return { color: 'var(--ink-rose)', fontWeight: 'bold' } // Overdue
-    const diffHours = (d.getTime() - now.getTime()) / (1000 * 60 * 60)
-    if (diffHours <= 24) return { color: 'var(--ink-orange)', fontWeight: 'bold' } // Due soon
-  } catch {}
-  return { color: 'var(--text-secondary)' }
+/** The small text under it: the actual date/time. */
+const secondaryLabel = (task: AssignmentTask) => {
+  const info = getDeadlineInfo(task)
+  if (info.bucket === 'none') return ''
+  const time = info.local.slice(11, 16)
+  switch (info.bucket) {
+    case 'today':
+      return `วันนี้ ${time}`
+    case 'week':
+      return formatCivilDate(info.local, { weekday: 'short', day: 'numeric', month: 'short' })
+    case 'later':
+      return formatCivilDate(info.local, { day: 'numeric', month: 'short', year: 'numeric' })
+    default:
+      return `${formatCivilDate(info.local, { day: 'numeric', month: 'short' })} ${time}`
+  }
 }
+
+/** Completed rows show the original deadline instead of a countdown. */
+const completedLabel = (task: AssignmentTask) => {
+  const info = getDeadlineInfo(task)
+  if (info.bucket === 'none') return 'ไม่มีกำหนด'
+  return `${formatCivilDate(info.local, { day: 'numeric', month: 'short' })} ${info.local.slice(11, 16)}`
+}
+
+const toneOf = (task: AssignmentTask): 'late' | 'soon' | 'plain' | 'muted' => {
+  const { bucket } = getDeadlineInfo(task)
+  if (bucket === 'overdue') return 'late'
+  if (bucket === 'today') return 'soon'
+  if (bucket === 'none') return 'muted'
+  return 'plain'
+}
+
+/* ---------- Course colour (same resolver as dashboard + study schedule) ---------- */
+
+const courseTint = computed(() =>
+  createCourseColorResolver(
+    academicTerms.value.flatMap(term => (Array.isArray(term.courses) ? term.courses : [])),
+  ),
+)
+const knownCourseNames = computed(() => new Set(allTermsCourses.value))
+
+/** Tasks whose subject isn't a schedule course (or has none) get a neutral bar. */
+const subjectColor = (task: AssignmentTask) => {
+  const subject = (task.subject || '').trim()
+  return subject && knownCourseNames.value.has(subject) ? courseTint.value(subject) : 'var(--border-strong)'
+}
+
+/* ---------- Lists ---------- */
+
+/**
+ * Ticked-off rows stay in their group for a moment so the check/strike animation
+ * can play; after that they leave and appear in the "เสร็จแล้ว" fold.
+ */
+const COMPLETE_ANIM_MS = 800
+const completingIds = ref<Set<string>>(new Set())
+const completingTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+const pendingTasks = computed(() => tasks.value.filter(t => !t.isCompleted))
+const completedTasks = computed(() => tasks.value.filter(t => t.isCompleted))
+
+const overdueCount = computed(() => pendingTasks.value.filter(t => getDeadlineInfo(t).bucket === 'overdue').length)
+const todayCount = computed(() => pendingTasks.value.filter(t => getDeadlineInfo(t).bucket === 'today').length)
+
+const todayLabel = computed(() =>
+  formatCivilDate(nowLocal.value, { weekday: 'long', day: 'numeric', month: 'short' }),
+)
+
+const filterOptions: { label: string; value: FilterType }[] = [
+  { label: 'ทั้งหมด', value: 'all' },
+  { label: 'งานด่วน', value: 'urgent' },
+  { label: 'มีกำหนดส่ง', value: 'dated' },
+]
+
+const hasActiveFilter = computed(() => activeFilter.value !== 'all' || !!searchQuery.value.trim())
+
+const matchesFilters = (t: AssignmentTask) => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (q && !(t.title.toLowerCase().includes(q) || (t.subject && t.subject.toLowerCase().includes(q)))) return false
+  // A row that was just ticked must not vanish mid-animation because of the chip filter.
+  if (completingIds.value.has(t.id)) return true
+  if (activeFilter.value === 'urgent') return isTaskUrgent(t)
+  if (activeFilter.value === 'dated') return !!t.deadline
+  return true
+}
+
+type Group = { key: Bucket; title: string; tone: 'late' | 'today' | 'plain'; items: AssignmentTask[] }
+
+const BUCKETS: { key: Bucket; title: string; tone: Group['tone'] }[] = [
+  { key: 'overdue', title: 'เลยกำหนด', tone: 'late' },
+  { key: 'today', title: 'วันนี้', tone: 'today' },
+  { key: 'tomorrow', title: 'พรุ่งนี้', tone: 'plain' },
+  { key: 'week', title: 'สัปดาห์นี้', tone: 'plain' },
+  { key: 'later', title: 'ภายหลัง', tone: 'plain' },
+  { key: 'none', title: 'ยังไม่มีกำหนดส่ง', tone: 'plain' },
+]
+
+const groups = computed<Group[]>(() => {
+  const byBucket = new Map<Bucket, AssignmentTask[]>()
+  for (const t of tasks.value) {
+    if (t.isCompleted && !completingIds.value.has(t.id)) continue
+    if (!matchesFilters(t)) continue
+    const bucket = getDeadlineInfo(t).bucket
+    const list = byBucket.get(bucket)
+    if (list) list.push(t)
+    else byBucket.set(bucket, [t])
+  }
+
+  return BUCKETS
+    .map(b => ({
+      ...b,
+      // earliest deadline first; "none" keeps the order the API returned
+      items: [...(byBucket.get(b.key) ?? [])].sort((a, c) => getDeadlineInfo(a).ms - getDeadlineInfo(c).ms || 0),
+    }))
+    .filter(g => g.items.length)
+})
+
+const completedVisible = computed(() =>
+  tasks.value
+    .filter(t => t.isCompleted && !completingIds.value.has(t.id) && matchesFilters(t))
+    // most recent deadline first; undated last
+    .sort((a, b) => {
+      const ma = getDeadlineInfo(a).ms
+      const mb = getDeadlineInfo(b).ms
+      if (ma === mb) return 0
+      if (!Number.isFinite(ma)) return 1
+      if (!Number.isFinite(mb)) return -1
+      return mb - ma
+    }),
+)
+
+/* ---------- Row menu ---------- */
+
+const menuTask = ref<AssignmentTask | null>(null)
+const menuPos = reactive({ top: 0, right: 0 })
+const MENU_HEIGHT = 150
+
+const closeMenu = () => { menuTask.value = null }
+
+const openMenu = (item: AssignmentTask, event: MouseEvent) => {
+  if (menuTask.value?.id === item.id) { closeMenu(); return }
+  const el = event.currentTarget as HTMLElement | null
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  // flip above the button when there isn't room below
+  menuPos.top = rect.bottom + 6 + MENU_HEIGHT > window.innerHeight ? rect.top - 6 - MENU_HEIGHT : rect.bottom + 6
+  menuPos.right = Math.max(8, window.innerWidth - rect.right)
+  menuTask.value = item
+}
+
+const onDocumentClick = (event: MouseEvent) => {
+  const target = event.target as HTMLElement | null
+  if (!target?.closest('[data-task-menu],[data-task-more]')) closeMenu()
+}
+const onKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') closeMenu()
+}
+
+const menuEdit = () => {
+  const task = menuTask.value
+  closeMenu()
+  if (task) openEditTaskModal(task)
+}
+const menuUrgent = () => {
+  const task = menuTask.value
+  closeMenu()
+  if (task) void toggleUrgent(task)
+}
+const menuDelete = () => {
+  const task = menuTask.value
+  closeMenu()
+  if (task) void deleteTask(task.id)
+}
+
+/* ---------- Data ---------- */
 
 const loadTasks = async () => {
   isLoading.value = true
@@ -783,9 +959,24 @@ const submitTask = async () => {
   }
 }
 
+const stopCompleting = (id: string) => {
+  const timer = completingTimers.get(id)
+  if (timer) clearTimeout(timer)
+  completingTimers.delete(id)
+  completingIds.value.delete(id)
+}
+
 const toggleTaskComplete = async (item: AssignmentTask) => {
   const nextState = !item.isCompleted
   item.isCompleted = nextState
+
+  stopCompleting(item.id)
+  if (nextState) {
+    // keep the row in its group while the check/strike animation plays
+    completingIds.value.add(item.id)
+    completingTimers.set(item.id, setTimeout(() => stopCompleting(item.id), COMPLETE_ANIM_MS))
+  }
+
   try {
     await apiFetch(`/api/Task/${item.id}`, {
       method: 'PUT',
@@ -797,10 +988,33 @@ const toggleTaskComplete = async (item: AssignmentTask) => {
         isCompleted: nextState,
       },
     })
-    toastSuccess(nextState ? 'ทำเสร็จเรียบร้อย! 🎉' : 'ทำรายการต่อ')
+    toastSuccess(nextState ? 'ทำเสร็จเรียบร้อย' : 'ทำรายการต่อ')
   } catch (error: any) {
     item.isCompleted = !nextState
+    stopCompleting(item.id)
     console.error('Toggle task complete error:', error)
+    toastError('อัปเดตสถานะไม่สำเร็จ')
+  }
+}
+
+const toggleUrgent = async (item: AssignmentTask) => {
+  const nextState = !item.isUrgent
+  item.isUrgent = nextState
+  try {
+    await apiFetch(`/api/Task/${item.id}`, {
+      method: 'PUT',
+      body: {
+        title: item.title,
+        subject: item.subject,
+        deadline: item.deadline,
+        isUrgent: nextState,
+        isCompleted: item.isCompleted,
+      },
+    })
+    toastSuccess(nextState ? 'ทำเครื่องหมายเป็นงานด่วนแล้ว' : 'ยกเลิกสถานะงานด่วนแล้ว')
+  } catch (error: any) {
+    item.isUrgent = !nextState
+    console.error('Toggle urgent error:', error)
     toastError('อัปเดตสถานะไม่สำเร็จ')
   }
 }
@@ -825,5 +1039,182 @@ const deleteTask = async (taskId: string) => {
 
 onMounted(() => {
   refreshData()
+  nowTimer = setInterval(() => { now.value = Date.now() }, MINUTE_MS)
+  document.addEventListener('click', onDocumentClick)
+  document.addEventListener('keydown', onKeydown)
+  window.addEventListener('scroll', closeMenu, true)
+})
+
+onBeforeUnmount(() => {
+  if (nowTimer) clearInterval(nowTimer)
+  completingTimers.forEach(timer => clearTimeout(timer))
+  completingTimers.clear()
+  document.removeEventListener('click', onDocumentClick)
+  document.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('scroll', closeMenu, true)
 })
 </script>
+
+<style scoped>
+/* search + chips */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  color: var(--text-muted);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.search:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.chips { display: flex; gap: 6px; margin: 12px 0 4px; overflow-x: auto; }
+.chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.12s;
+}
+.chip:active { transform: scale(0.94); }
+.chip.on {
+  background: var(--brand);
+  color: var(--brand-on, #fff);
+  border-color: var(--brand);
+}
+
+/* time groups */
+.grp {
+  margin-top: 22px;
+  animation: grp-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+.grp-h { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; }
+.grp-h h2 { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; margin: 0; }
+.grp-h .c { font-size: 12px; color: var(--text-muted); }
+.grp-h .line { flex: 1; height: 1px; background: var(--border-subtle); }
+
+.rows {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+/* rows entering / leaving a group */
+.row-enter-active { animation: row-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* `.row` is added so this outranks TaskRow's own scoped `.row { transition }` */
+.row-leave-active.row {
+  overflow: hidden;
+  transition: max-height 0.38s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s, padding 0.38s cubic-bezier(0.4, 0, 0.2, 1), border-width 0.38s;
+}
+.row-leave-from { max-height: 140px; }
+.row-leave-to { max-height: 0 !important; opacity: 0; padding-top: 0 !important; padding-bottom: 0 !important; border-top-width: 0 !important; }
+
+/* a whole group collapsing once its last row is gone */
+.grp-leave-active { overflow: hidden; transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s, margin-top 0.4s; }
+.grp-leave-from { max-height: 600px; }
+.grp-leave-to { max-height: 0; opacity: 0; margin-top: 0; }
+
+.noresult { padding: 36px 0; text-align: center; font-size: 13px; color: var(--text-muted); }
+
+/* completed fold */
+.fold {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-top: 22px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 1px dashed var(--border-default);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.fold:hover { background: var(--bg-elevated); }
+.chev { transition: transform 0.25s; }
+.chev.open { transform: rotate(90deg); }
+
+/* number pop when a count changes */
+.pop { display: inline-block; animation: pop 0.45s; }
+
+/* row menu */
+.task-menu {
+  position: fixed;
+  z-index: 70;
+  min-width: 190px;
+  padding: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  box-shadow: 0 18px 38px -12px rgba(0, 0, 0, 0.4);
+  transform-origin: top right;
+}
+.task-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.task-menu button svg { width: 16px; height: 16px; flex-shrink: 0; }
+.task-menu button:hover { background: var(--bg-elevated); }
+.task-menu button:disabled { opacity: 0.5; }
+.task-menu button.danger { color: var(--ink-rose); }
+.task-menu button.danger:hover { background: rgba(208, 39, 72, 0.1); }
+
+.menu-enter-active, .menu-leave-active { transition: opacity 0.16s, transform 0.16s; }
+.menu-enter-from, .menu-leave-to { opacity: 0; transform: scale(0.92) translateY(-6px); }
+
+@keyframes grp-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes row-in {
+  0% { max-height: 0; opacity: 0; transform: translateY(-12px); background: color-mix(in srgb, var(--brand) 20%, var(--bg-card)); }
+  55% { max-height: 140px; opacity: 1; transform: none; }
+  100% { background: var(--bg-card); }
+}
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grp, .row-enter-active, .pop { animation: none; }
+  .row-leave-active, .grp-leave-active, .menu-enter-active, .menu-leave-active, .chev, .chip, .search { transition-duration: 0.01ms !important; }
+}
+</style>
