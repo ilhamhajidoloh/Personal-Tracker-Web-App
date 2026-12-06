@@ -1,409 +1,348 @@
 <template>
   <AppTabsLayout>
-    <div class="cx">
-      <!-- Header -->
-      <header class="cx-head">
-        <div class="cx-head-title">
-          <span class="cx-eyebrow"><i></i>{{ currentMonthYearLabel }}</span>
-          <h1>รายรับ · รายจ่าย</h1>
-          <p>
-            {{ transactions.length }} รายการ<template v-if="recurringExpenses.length > 0"> · {{ recurringExpenses.length }} รายจ่ายประจำ</template>
-          </p>
+    <div class="cf">
+      <!-- ===================== Header ===================== -->
+      <header class="cf-head">
+        <div class="cf-head-main">
+          <h1>การเงิน</h1>
+          <div class="cf-month" role="group" aria-label="เลือกเดือน">
+            <button type="button" class="cf-icon-btn" aria-label="เดือนก่อน" @click="shiftMonth(-1)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            </button>
+            <span class="cf-month-label" aria-live="polite">{{ monthLabel }}</span>
+            <button type="button" class="cf-icon-btn" aria-label="เดือนถัดไป" @click="shiftMonth(1)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+            </button>
+            <button v-if="!isCurrentMonth" type="button" class="cf-link-btn" @click="viewMonth = getThisMonthTH()">เดือนนี้</button>
+          </div>
         </div>
-        <div class="cx-head-actions">
-          <button type="button" class="cx-ghost" :disabled="transactions.length === 0" title="Export ข้อมูล (PDF, Excel, CSV)" @click="openExportModal">
-            <span aria-hidden="true">⬇</span><span class="cx-lbl">ส่งออก</span>
-          </button>
-          <button type="button" class="cx-ghost" :disabled="isLoading || isLoadingBooks" title="รีเฟรชข้อมูล" @click="refreshData">
-            <span aria-hidden="true" :class="{ 'cx-spin': isLoading }">↻</span><span class="cx-lbl">{{ isLoading ? 'กำลังโหลด...' : 'รีเฟรช' }}</span>
-          </button>
-          <button type="button" class="cx-solid" @click="openAddTransactionModal">
-            <span aria-hidden="true">＋</span> เพิ่มรายการ
+
+        <div class="cf-head-actions">
+          <label class="cf-book">
+            <span class="cf-dot" :style="{ background: selectedBook?.color || 'var(--brand)' }" aria-hidden="true" />
+            <select :value="selectedBookId" aria-label="สมุดบัญชี" @change="selectBook(($event.target as HTMLSelectElement).value)">
+              <option value="all">ทุกสมุด</option>
+              <option v-for="b in books" :key="b.id" :value="b.id">{{ b.name }}</option>
+            </select>
+            <svg class="cf-book-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </label>
+
+          <div ref="moreMenuRef" class="cf-more">
+            <button
+              type="button"
+              class="cf-icon-btn"
+              aria-label="ตัวเลือกเพิ่มเติม"
+              aria-haspopup="menu"
+              :aria-expanded="isMoreMenuOpen"
+              @click="isMoreMenuOpen = !isMoreMenuOpen"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></svg>
+            </button>
+            <div v-if="isMoreMenuOpen" class="cf-menu" role="menu">
+              <button type="button" role="menuitem" @click="runMenuAction(openManageBooksModal)">จัดการสมุดบัญชี</button>
+              <button type="button" role="menuitem" @click="runMenuAction(openCreateBookModal)">สร้างสมุดใหม่</button>
+              <button type="button" role="menuitem" :disabled="transactions.length === 0" @click="runMenuAction(openExportModal)">ส่งออกข้อมูล (PDF / Excel / CSV)</button>
+              <button type="button" role="menuitem" :disabled="isLoading || isLoadingBooks" @click="runMenuAction(refreshData)">รีเฟรชข้อมูล</button>
+            </div>
+          </div>
+
+          <button type="button" class="cf-primary" @click="openAddTransactionModal()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            <span>เพิ่มรายการ</span>
           </button>
         </div>
       </header>
 
-      <!-- Wallets -->
-      <section class="cx-wallets" aria-label="สมุดบัญชี">
-        <div class="cx-wallet-row">
-          <button type="button" class="cx-wallet" :class="{ on: selectedBookId === 'all' }" @click="selectBook('all')">
-            <span class="cx-wallet-ico">📊</span>
-            <span class="cx-wallet-txt"><strong>ทุกสมุด</strong><small>{{ transactions.length }} รายการ</small></span>
-          </button>
-          <button
-            v-for="book in books"
-            :key="book.id"
-            type="button"
-            class="cx-wallet"
-            :class="{ on: selectedBookId === book.id }"
-            :style="{ '--bk': book.color || 'var(--brand)' }"
-            @click="selectBook(book.id)"
-          >
-            <span class="cx-wallet-ico cx-wallet-ico--tint">{{ book.icon || '💼' }}</span>
-            <span class="cx-wallet-txt">
-              <strong>{{ book.name }}</strong>
-              <small>{{ book.isDefault ? 'สมุดหลัก' : 'สมุดบัญชี' }}</small>
-            </span>
-          </button>
+      <p v-if="errorMessage" class="cf-alert" role="alert">{{ errorMessage }}</p>
+
+      <!-- ===================== Month summary ===================== -->
+      <section class="cf-summary" :aria-label="summaryScope === 'month' ? 'สรุปเดือนที่เลือก' : 'สรุปทั้งหมด'">
+        <header class="cf-summary-head">
+          <h2>{{ summaryScope === 'month' ? `สรุป${monthLabel}` : 'สรุปทั้งหมด' }}</h2>
+          <div class="cf-seg cf-seg--sm" role="tablist" aria-label="ช่วงของยอดสรุป">
+            <button type="button" role="tab" :aria-selected="summaryScope === 'month'" :class="{ on: summaryScope === 'month' }" @click="summaryScope = 'month'">เดือนนี้</button>
+            <button type="button" role="tab" :aria-selected="summaryScope === 'all'" :class="{ on: summaryScope === 'all' }" @click="summaryScope = 'all'">ทั้งหมด</button>
+          </div>
+        </header>
+        <div class="cf-summary-figs">
+          <div>
+            <span>รับ</span>
+            <b class="num tone-in">+{{ formatMoney(totalIncome) }}</b>
+          </div>
+          <div>
+            <span>จ่าย</span>
+            <b class="num tone-out">−{{ formatMoney(totalExpense) }}</b>
+          </div>
+          <div>
+            <span>{{ summaryScope === 'month' ? 'คงเหลือเดือนนี้' : 'คงเหลือทั้งหมด' }}</span>
+            <b class="num" :class="{ 'tone-out': remainingBalance < 0 }">{{ formatSigned(remainingBalance) }}</b>
+          </div>
         </div>
-        <div class="cx-wallet-tools">
-          <button type="button" class="cx-pill" @click="openManageBooksModal">⚙ จัดการ</button>
-          <button type="button" class="cx-pill cx-pill--accent" @click="openCreateBookModal">＋ สมุดใหม่</button>
+        <div class="cf-meter" aria-hidden="true">
+          <i :class="{ over: overspentAmount > 0 }" :style="{ width: `${expenseProgressPercent}%` }" />
         </div>
+        <p class="cf-summary-note">
+          <span>{{ summaryCaption }}</span>
+          <span v-if="summaryScope === 'month'">ยอดสะสมทั้งสมุด <b class="num" :class="{ 'tone-out': bookBalance < 0 }">{{ bookBalance < 0 ? '−' : '' }}{{ formatMoney(bookBalance) }}</b></span>
+        </p>
       </section>
 
-      <p v-if="errorMessage" class="cx-alert"><span>⚠️</span>{{ errorMessage }}</p>
-
-      <!-- Summary -->
-      <section class="cx-summary">
-        <article class="cx-balance">
-          <div class="cx-balance-info">
-            <span class="cx-eyebrow cx-eyebrow--light">คงเหลือสุทธิ</span>
-            <p class="cx-balance-amt" :class="{ neg: remainingBalance < 0 }">{{ formatCurrency(remainingBalance) }}</p>
-            <span class="cx-state" :class="remainingBalance >= 0 ? 'pos' : 'neg'">{{ remainingBalance >= 0 ? 'สภาพคล่องบวก' : 'ยอดติดลบ' }}</span>
-            <p class="cx-balance-note">
-              {{ expenseProgressText }}
-              <strong v-if="overspentAmount > 0"> · เกินงบ {{ formatCurrency(overspentAmount) }}</strong>
-              <template v-else> · {{ remainingProgressText }}</template>
-            </p>
-          </div>
-          <div class="cx-gauge" :title="expenseProgressText">
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <circle cx="50" cy="50" r="42" class="cx-gauge-bg" />
-              <circle cx="50" cy="50" r="42" class="cx-gauge-fg" :stroke-dasharray="`${expenseProgressPercent * 2.639} 263.9`" />
-            </svg>
-            <div><b>{{ Math.round(expenseProgressPercent) }}%</b><small>ใช้ไป</small></div>
-          </div>
-        </article>
-
-        <article class="cx-kpi cx-kpi--in">
-          <div class="cx-kpi-top">
-            <span class="cx-kpi-ico">↗</span>
-            <span>รายรับรวม</span>
-            <button v-if="incomeCategoryRankings.length > 0" type="button" @click="isIncomeRankingModalOpen = true">อันดับ</button>
-          </div>
-          <b>+{{ formatCurrency(totalIncome) }}</b>
-          <small>{{ incomeCategoryRankings.length }} หมวดหมู่รายรับ</small>
-        </article>
-
-        <article class="cx-kpi cx-kpi--out">
-          <div class="cx-kpi-top">
-            <span class="cx-kpi-ico">↘</span>
-            <span>รายจ่ายรวม</span>
-            <button v-if="expenseCategoryRankings.length > 0" type="button" @click="isRankingModalOpen = true">อันดับ</button>
-          </div>
-          <b>−{{ formatCurrency(totalExpense) }}</b>
-          <small>สูงสุด: {{ topExpenseCategory.name }} ({{ formatCurrency(topExpenseCategory.amount) }})</small>
-        </article>
-      </section>
-
-      <!-- Tabs -->
-      <nav class="cx-tabs" aria-label="Cashflow views">
+      <!-- ===================== Sub tabs ===================== -->
+      <nav class="cf-tabs" role="tablist" aria-label="มุมมองการเงิน">
         <button
           v-for="tab in tabs"
           :key="tab.id"
           type="button"
-          class="cx-tab"
+          role="tab"
+          :aria-selected="activeTab === tab.id"
           :class="{ on: activeTab === tab.id }"
           @click="activeTab = tab.id"
         >
-          <span aria-hidden="true">{{ tab.icon }}</span>
-          {{ tab.id === 'analytics' ? 'รายการแยกประเภท' : tab.label }}
-          <em v-if="tab.id === 'recurring' && recurringExpenses.length > 0">{{ recurringExpenses.length }}</em>
-          <em v-if="tab.id === 'analytics' && transactions.length > 0">{{ transactions.length }}</em>
+          {{ tab.label }}
+          <em v-if="tab.id === 'ledger' && monthTransactions.length" class="num">{{ monthTransactions.length }}</em>
+          <em v-if="tab.id === 'recurring' && recurringDueSoonCount" class="num is-alert">{{ recurringDueSoonCount }}</em>
         </button>
       </nav>
 
-      <!-- Overview -->
-      <div v-show="activeTab === 'overview'" class="cx-pane">
-        <div v-if="expenseCategoryRankings.length > 0" class="cx-grid2">
-          <article class="cx-card">
-            <header class="cx-card-head">
-              <div><h2>รายจ่ายสูงสุด 3 อันดับ</h2><p>หมวดหมู่ที่ใช้จ่ายมากที่สุด</p></div>
-              <button type="button" class="cx-pill" @click="isRankingModalOpen = true">ทั้งหมด {{ expenseCategoryRankings.length }}</button>
-            </header>
-            <ol class="cx-rank cx-rank--out">
-              <li v-for="(cat, i) in topExpenseCategories" :key="cat.name">
-                <span class="cx-rank-no">{{ i + 1 }}</span>
-                <div class="cx-rank-body">
-                  <div class="cx-rank-line"><strong>{{ cat.name }}</strong><b>{{ formatCurrency(cat.amount) }}</b></div>
-                  <div class="cx-bar"><i :style="{ width: `${(cat.amount / (expenseCategoryRankings[0]?.amount || 1)) * 100}%` }"></i></div>
-                </div>
-                <em>{{ formatPercent((cat.amount / (totalExpense || 1)) * 100) }}%</em>
-              </li>
-            </ol>
-          </article>
-
-          <article class="cx-card">
-            <header class="cx-card-head">
-              <div><h2>รายจ่ายน้อยสุด 3 อันดับ</h2><p>หมวดหมู่ที่ประหยัดงบได้ดี</p></div>
-            </header>
-            <ol class="cx-rank cx-rank--in">
-              <li v-for="(cat, i) in bottomExpenseCategories" :key="cat.name">
-                <span class="cx-rank-no">{{ i + 1 }}</span>
-                <div class="cx-rank-body">
-                  <div class="cx-rank-line"><strong>{{ cat.name }}</strong><b>{{ formatCurrency(cat.amount) }}</b></div>
-                  <div class="cx-bar"><i :style="{ width: `${(cat.amount / (bottomExpenseCategories[bottomExpenseCategories.length - 1]?.amount || 1)) * 100}%` }"></i></div>
-                </div>
-                <em>{{ formatPercent((cat.amount / (totalExpense || 1)) * 100) }}%</em>
-              </li>
-            </ol>
-          </article>
-        </div>
-        <div v-else class="cx-empty">
-          <span>📊</span>
-          <strong>ยังไม่มีข้อมูลรายจ่ายให้สรุป</strong>
-          <p>กด "เพิ่มรายการ" เพื่อเริ่มบันทึกรายรับ-รายจ่าย</p>
-        </div>
-      </div>
-
-      <!-- Recurring -->
-      <div v-show="activeTab === 'recurring'" class="cx-pane">
-        <article class="cx-card">
-          <header class="cx-card-head">
-            <div><h2>รายจ่ายประจำ</h2><p>รายการผ่อนชำระและค่าใช้จ่ายที่ต้องจ่ายทุกเดือน</p></div>
-            <button type="button" class="cx-solid" @click="openAddRecurringModal">＋ เพิ่มรายจ่ายประจำ</button>
-          </header>
-          <div class="cx-stats">
-            <div><span>ยอดจ่ายประจำต่อเดือน</span><b>฿{{ formatCurrency(recurringTotalMonthly).replace('฿', '') }}</b></div>
-            <div><span>ใกล้ครบกำหนด (ภายใน 3 วัน)</span><b :class="recurringDueSoonCount > 0 ? 'amber' : 'in'">{{ recurringDueSoonCount }} รายการ</b></div>
-            <div><span>ทั้งหมดในระบบ</span><b>{{ recurringExpenses.length }} <small>(ผ่อน {{ fixedRecurringExpenses.length }} · ตลอดชีพ {{ indefiniteRecurringExpenses.length }})</small></b></div>
-          </div>
-        </article>
-
-        <div v-if="isLoadingRecurring" class="cx-skel"><i v-for="i in 2" :key="i"></i></div>
-
-        <div v-else-if="!recurringExpenses.length" class="cx-empty">
-          <span>📅</span>
-          <strong>ยังไม่มีรายการจ่ายประจำ</strong>
-          <p>กด "+ เพิ่มรายจ่ายประจำ" เพื่อบันทึกค่าเช่า ค่างวด ค่าเน็ต หรือบริการรายเดือน ระบบจะช่วยนับถอยหลังและบันทึกอัตโนมัติ</p>
-          <button type="button" class="cx-solid" @click="openAddRecurringModal">＋ เพิ่มรายการแรก</button>
-        </div>
-
-        <template v-else>
-          <section
-            v-for="grp in [
-              { k: 'fixed', title: 'มีกำหนดระยะเวลา (งวด)', icon: '🗓️', items: fixedRecurringExpenses },
-              { k: 'open', title: 'ไม่มีกำหนดสิ้นสุด', icon: '♾️', items: indefiniteRecurringExpenses },
-            ]"
-            v-show="grp.items.length > 0"
-            :key="grp.k"
-            class="cx-group"
-          >
-            <h3><span>{{ grp.icon }}</span>{{ grp.title }}<em>{{ grp.items.length }}</em></h3>
-            <div class="cx-bills">
-              <article v-for="r in grp.items" :key="r.id" class="cx-bill" @click="openEditRecurringModal(r)">
-                <div class="cx-bill-main">
-                  <div class="cx-ring" :class="{ late: getDueInfo(r).daysUntil <= 0 }" :style="{ '--p': getDueInfo(r).progressPercent }">
-                    <span>{{ getDueInfo(r).progressPercent }}%</span>
-                  </div>
-                  <div class="cx-bill-title">
-                    <strong>{{ r.title }}</strong>
-                    <small v-if="grp.k === 'fixed'">ทุกวันที่ {{ r.dayOfMonthDue }} · {{ formatShortDate(r.startDate) }} - {{ formatShortDate(r.endDate!) }}</small>
-                    <small v-else>ทุกวันที่ {{ r.dayOfMonthDue }} · เริ่ม {{ formatShortDate(r.startDate) }}</small>
-                    <span v-if="selectedBookId === 'all' && getBookById(r.bookId)" class="cx-tag" :style="{ background: `${getBookById(r.bookId)?.color}22`, color: getBookById(r.bookId)?.color }">{{ getBookById(r.bookId)?.icon }} {{ getBookById(r.bookId)?.name }}</span>
-                  </div>
-                  <b class="cx-bill-amt">฿{{ formatCurrency(r.amount).replace('฿', '') }}</b>
-                </div>
-                <div class="cx-bill-foot">
-                  <span class="border cx-badge" :class="getDueInfo(r).statusClass">{{ getDueInfo(r).label }}</span>
-                  <span class="cx-countdown">⏱ {{ getDueInfo(r).countdownText }}</span>
-                  <button type="button" class="cx-paid" :disabled="isPayingRecurringId === r.id" @click.stop="payRecurring(r)">{{ isPayingRecurringId === r.id ? '…' : '✓ จ่ายแล้ว' }}</button>
-                </div>
-              </article>
+      <!-- ===================== Overview ===================== -->
+      <div v-show="activeTab === 'overview'" class="cf-overview">
+        <div class="cf-col">
+          <section class="cf-card cf-cal" aria-label="ปฏิทินรายจ่าย">
+            <div class="cf-cal-week" aria-hidden="true">
+              <span v-for="w in TH_WEEKDAYS" :key="w">{{ w }}</span>
+            </div>
+            <div class="cf-cal-grid">
+              <template v-for="(cell, idx) in calendarCells" :key="cell ? cell.date : `blank-${idx}`">
+                <span v-if="!cell" class="cf-cal-blank" aria-hidden="true" />
+                <button
+                  v-else
+                  type="button"
+                  class="cf-cal-cell"
+                  :class="[`lv-${cell.level}`, { today: cell.isToday, selected: cell.date === selectedDate, future: cell.isFuture }]"
+                  :aria-label="cell.ariaLabel"
+                  :aria-pressed="cell.date === selectedDate"
+                  @click="selectedDate = cell.date"
+                >
+                  <span class="cf-cal-top">
+                    <span class="cf-cal-day">{{ cell.day }}</span>
+                    <i v-if="cell.dueCount" class="cf-due-dot" aria-hidden="true" />
+                  </span>
+                  <span class="cf-cal-figs">
+                    <span v-if="cell.income" class="num tone-in">+{{ formatCompact(cell.income) }}</span>
+                    <span v-if="cell.expense" class="num">{{ formatCompact(cell.expense) }}</span>
+                  </span>
+                </button>
+              </template>
+            </div>
+            <div class="cf-cal-legend">
+              <span class="cf-legend-scale">จ่ายน้อย <i class="lv-1" /><i class="lv-2" /><i class="lv-3" /><i class="lv-4" /> จ่ายมาก</span>
+              <span class="cf-legend-due"><i class="cf-due-dot" aria-hidden="true" /> ครบกำหนดรายจ่ายประจำ</span>
             </div>
           </section>
-        </template>
-      </div>
 
-      <!-- Daily -->
-      <div v-show="activeTab === 'daily'" class="cx-pane">
-        <article class="cx-card">
-          <header class="cx-card-head">
-            <div><h2>สรุปความเคลื่อนไหวรายวัน</h2><p>ยอดรับ จ่าย และคงเหลือสุทธิของแต่ละวัน</p></div>
-            <div class="cx-tools">
-              <input v-model="summaryFilterMonth" type="month" class="cx-field" />
-              <button v-if="summaryFilterMonth" type="button" class="cx-pill" @click="summaryFilterMonth = ''">ล้าง ✕</button>
-              <span class="cx-count">{{ dailySummaries.length }} วัน</span>
-            </div>
-          </header>
-          <div v-if="dailySummaries.length > 0" class="cx-stats">
-            <div><span>รับรวม</span><b class="in">+{{ formatCurrency(dailySummaryTotals.income) }}</b></div>
-            <div><span>จ่ายรวม</span><b class="out">−{{ formatCurrency(dailySummaryTotals.expense) }}</b></div>
-            <div><span>สุทธิ</span><b :class="dailySummaryTotals.balance >= 0 ? 'in' : 'out'">{{ dailySummaryTotals.balance >= 0 ? '+' : '' }}{{ formatCurrency(dailySummaryTotals.balance) }}</b></div>
-          </div>
-        </article>
-
-        <div v-if="isLoading" class="cx-skel"><i v-for="i in 3" :key="i"></i></div>
-        <div v-else-if="!dailySummaries.length" class="cx-empty">
-          <span>📊</span>
-          <strong>ไม่มีข้อมูลในช่วงเวลานี้</strong>
-          <p>ลองเลือกเดือนอื่น หรือกด "เพิ่มรายการ" เพื่อบันทึกรายรับ-รายจ่าย</p>
-        </div>
-        <ul v-else class="cx-days">
-          <li v-for="day in dailySummaries" :key="day.date" class="cx-day">
-            <div class="cx-day-date">
-              <b>{{ new Date(day.date).getDate() }}</b>
-              <span>{{ new Date(day.date).toLocaleDateString('th-TH', { month: 'short' }) }}</span>
-            </div>
-            <div class="cx-day-name">
-              <strong>{{ formatDate(day.date) }}</strong>
-              <small>{{ new Date(day.date).toLocaleDateString('th-TH', { weekday: 'long' }) }}</small>
-            </div>
-            <div class="cx-day-fig">
-              <span class="in"><small>รับ</small>+{{ formatCurrency(day.income) }}</span>
-              <span class="out"><small>จ่าย</small>−{{ formatCurrency(day.expense) }}</span>
-              <span class="cx-net" :class="day.balance >= 0 ? 'in' : 'out'"><small>สุทธิ</small>{{ day.balance >= 0 ? '+' : '' }}{{ formatCurrency(day.balance) }}</span>
-            </div>
-          </li>
-        </ul>
-      </div>
-
-      <!-- Ledger -->
-      <div v-show="activeTab === 'analytics'" class="cx-pane">
-        <article class="cx-card">
-          <header class="cx-card-head">
-            <div><h2>สมุดบันทึกรายการ</h2><p>รายละเอียด ยอดยกมา และยอดสะสมตามลำดับเวลา</p></div>
-            <span class="cx-count">{{ transactionPageInfo }}</span>
-          </header>
-          <div class="cx-tools">
-            <select v-model="transactionFilterMode" class="cx-field">
-              <option value="month">📅 รายเดือน</option>
-              <option value="day">📆 รายวัน</option>
-            </select>
-            <input v-if="transactionFilterMode === 'day'" v-model="transactionFilterDate" type="date" class="cx-field" />
-            <input v-if="transactionFilterMode === 'month'" v-model="transactionFilterMonth" type="month" class="cx-field" />
-            <select v-model.number="transactionItemsPerPage" class="cx-field cx-push" @change="transactionCurrentPage = 1">
-              <option value="10">10 วัน/หน้า</option>
-              <option value="20">20 วัน/หน้า</option>
-              <option value="50">50 วัน/หน้า</option>
-            </select>
-          </div>
-        </article>
-
-        <div v-if="!filteredTransactionsByDate.length" class="cx-empty">
-          <span>🧾</span>
-          <strong>ยังไม่มีรายการในช่วงเวลานี้</strong>
-          <p>กดปุ่ม "เพิ่มรายการ" เพื่อเริ่มบันทึกรายรับหรือรายจ่าย</p>
-        </div>
-
-        <div v-else class="cx-ledger">
-          <section v-for="dayGroup in paginatedLedgerGroups" :key="dayGroup.date" class="cx-lg">
-            <header>
-              <div class="cx-lg-date">
-                <strong>{{ formatDate(dayGroup.date) }}</strong>
-                <small>{{ dayGroup.items.length }} รายการ · ยกมา {{ formatCurrency(dayGroup.openingBalance) }}</small>
+          <section class="cf-card cf-card--flush" aria-live="polite">
+            <header class="cf-day-head">
+              <div class="cf-day-title">
+                <h2>{{ selectedDateLabel }}</h2>
+                <p v-if="selectedDay" class="num">
+                  สุทธิ <b :class="selectedDay.balance < 0 ? 'tone-out' : 'tone-in'">{{ formatSigned(selectedDay.balance) }}</b>
+                  · ยกไป <b>{{ selectedDay.closingBalance < 0 ? '−' : '' }}{{ formatMoney(selectedDay.closingBalance) }}</b>
+                </p>
+                <p v-else>ไม่มีรายการในวันนี้</p>
               </div>
-              <div class="cx-lg-sum">
-                <span class="in">+{{ formatCurrency(dayGroup.totalIncome) }}</span>
-                <span class="out">−{{ formatCurrency(dayGroup.totalExpense) }}</span>
-                <b :class="dayGroup.closingBalance >= 0 ? 'in' : 'out'">ยกไป {{ formatCurrency(dayGroup.closingBalance) }}</b>
-              </div>
+              <button type="button" class="cf-ghost" @click="openAddTransactionModal(selectedDate)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                <span>เพิ่มในวันนี้</span>
+              </button>
             </header>
-            <ul>
-              <li v-for="item in dayGroup.items" :key="item.id" :class="item.type">
-                <span class="cx-av">{{ item.type === 'income' ? '↗' : '↘' }}</span>
-                <div class="cx-li-main">
-                  <div class="cx-li-title">
+
+            <ul v-if="selectedDues.length" class="cf-rows">
+              <li v-for="r in selectedDues" :key="`due-${r.id}`">
+                <button type="button" class="cf-row" @click="openEditRecurringModal(r)">
+                  <span class="cf-row-text">
+                    <strong>{{ r.title }}</strong>
+                    <small class="tone-soon">ครบกำหนดรายจ่ายประจำ</small>
+                  </span>
+                  <span class="cf-row-amt num">{{ formatMoney(r.amount) }}</span>
+                </button>
+              </li>
+            </ul>
+
+            <ul v-if="selectedDay" class="cf-rows">
+              <li v-for="item in selectedDay.items" :key="item.id">
+                <button type="button" class="cf-row" @click="openEditTransactionModal(item)">
+                  <span class="cf-row-text">
                     <strong>{{ item.category || 'ไม่ระบุหมวดหมู่' }}</strong>
-                    <span v-if="selectedBookId === 'all' && getBookById(item.book_id)" class="cx-tag" :style="{ background: `${getBookById(item.book_id)?.color}22`, color: getBookById(item.book_id)?.color }">{{ getBookById(item.book_id)?.icon }} {{ getBookById(item.book_id)?.name }}</span>
-                  </div>
-                  <small v-if="item.description">{{ item.description }}</small>
-                </div>
-                <div class="cx-li-amt">
-                  <b :class="item.type === 'income' ? 'in' : 'out'">{{ item.type === 'income' ? '+' : '−' }}{{ formatCurrency(item.amount) }}</b>
-                  <small>สะสม {{ formatCurrency(item.runningBalance) }}</small>
-                </div>
-                <div class="cx-li-tools">
-                  <button type="button" title="แก้ไขรายการ" aria-label="แก้ไข" :disabled="isDeletingId === item.id" @click="openEditTransactionModal(item)">✎</button>
-                  <button type="button" class="del" title="ลบรายการ" aria-label="ลบ" :disabled="isDeletingId === item.id" @click="deleteTransaction(item.id)">{{ isDeletingId === item.id ? '…' : '🗑' }}</button>
-                </div>
+                    <small>
+                      <span v-if="selectedBookId === 'all' && getBookById(item.book_id)" class="cf-book-tag">
+                        <i :style="{ background: getBookById(item.book_id)?.color || 'var(--brand)' }" />{{ getBookById(item.book_id)?.name }}
+                      </span>
+                      {{ item.description || '' }}
+                    </small>
+                  </span>
+                  <span class="cf-row-amt num" :class="item.type === 'income' ? 'tone-in' : 'tone-out'">{{ item.type === 'income' ? '+' : '−' }}{{ formatMoney(item.amount) }}</span>
+                </button>
               </li>
             </ul>
           </section>
         </div>
 
-        <nav v-if="transactionTotalPages > 1" class="cx-pager">
-          <button type="button" :disabled="transactionCurrentPage === 1" @click="transactionCurrentPage = Math.max(1, transactionCurrentPage - 1)">← ก่อนหน้า</button>
-          <div>
-            <button v-for="page in transactionTotalPages" :key="page" type="button" :class="{ on: transactionCurrentPage === page }" @click="transactionCurrentPage = page">{{ page }}</button>
+        <div class="cf-col cf-col--side">
+          <section class="cf-card cf-card--flush">
+            <header class="cf-card-head">
+              <h2>ใกล้ครบกำหนด</h2>
+              <button type="button" class="cf-link-btn" @click="activeTab = 'recurring'">รายจ่ายประจำทั้งหมด {{ recurringExpenses.length }}</button>
+            </header>
+            <p v-if="!dueSoon.length" class="cf-muted cf-pad">ไม่มีรายจ่ายประจำที่ครบกำหนดใน 7 วันนี้</p>
+            <ul v-else class="cf-rows">
+              <li v-for="{ r, info } in dueSoon" :key="r.id" class="cf-bill">
+                <button type="button" class="cf-bill-main" @click="openEditRecurringModal(r)">
+                  <span class="cf-bill-date num" :class="`tone-${info.tone}`">{{ formatDueDate(info.nextDue) }}</span>
+                  <span class="cf-row-text">
+                    <strong>{{ r.title }}</strong>
+                    <small :class="`tone-${info.tone}`">{{ info.label }}</small>
+                  </span>
+                  <span class="cf-row-amt num">{{ formatMoney(r.amount) }}</span>
+                </button>
+                <button type="button" class="cf-pay" :disabled="isPayingRecurringId === r.id" @click="payRecurring(r)">
+                  {{ isPayingRecurringId === r.id ? 'กำลังบันทึก…' : 'จ่ายแล้ว' }}
+                </button>
+              </li>
+            </ul>
+          </section>
+
+          <section class="cf-card">
+            <header class="cf-card-head cf-card-head--inset">
+              <h2>แยกตามหมวด</h2>
+              <div class="cf-seg" role="tablist" aria-label="ประเภท">
+                <button type="button" role="tab" :aria-selected="categoryView === 'expense'" :class="{ on: categoryView === 'expense' }" @click="categoryView = 'expense'">รายจ่าย</button>
+                <button type="button" role="tab" :aria-selected="categoryView === 'income'" :class="{ on: categoryView === 'income' }" @click="categoryView = 'income'">รายรับ</button>
+              </div>
+            </header>
+            <p v-if="!categoryRows.length" class="cf-muted">ยังไม่มี{{ categoryView === 'expense' ? 'รายจ่าย' : 'รายรับ' }}ในเดือนนี้</p>
+            <ul v-else class="cf-cats" :class="categoryView === 'income' ? 'is-in' : 'is-out'">
+              <li v-for="c in categoryRows" :key="c.name">
+                <span class="cf-cat-name">{{ c.name }}</span>
+                <span class="cf-cat-bar" aria-hidden="true"><i :style="{ width: `${c.width}%` }" /></span>
+                <b class="num">{{ formatMoney(c.amount) }}</b>
+                <em class="num">{{ c.pct }}%</em>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <!-- ===================== Ledger ===================== -->
+      <div v-show="activeTab === 'ledger'" class="cf-stack">
+        <div class="cf-ledger-tools">
+          <div class="cf-seg" role="tablist" aria-label="กรองประเภทรายการ">
+            <button type="button" role="tab" :aria-selected="ledgerTypeFilter === 'all'" :class="{ on: ledgerTypeFilter === 'all' }" @click="ledgerTypeFilter = 'all'">ทั้งหมด</button>
+            <button type="button" role="tab" :aria-selected="ledgerTypeFilter === 'income'" :class="{ on: ledgerTypeFilter === 'income' }" @click="ledgerTypeFilter = 'income'">รายรับ</button>
+            <button type="button" role="tab" :aria-selected="ledgerTypeFilter === 'expense'" :class="{ on: ledgerTypeFilter === 'expense' }" @click="ledgerTypeFilter = 'expense'">รายจ่าย</button>
           </div>
-          <button type="button" :disabled="transactionCurrentPage === transactionTotalPages" @click="transactionCurrentPage = Math.min(transactionTotalPages, transactionCurrentPage + 1)">ต่อไป →</button>
-        </nav>
+          <span class="cf-muted">
+            {{ monthTransactions.length }} รายการ · ยกมา
+            <b class="num">{{ monthOpeningBalance < 0 ? '−' : '' }}{{ formatMoney(monthOpeningBalance) }}</b>
+          </span>
+        </div>
+
+        <div v-if="isLoading" class="cf-skel" aria-label="กำลังโหลด"><i v-for="i in 3" :key="i" /></div>
+
+        <div v-else-if="!visibleLedger.length" class="cf-empty">
+          <strong>ยังไม่มีรายการใน{{ monthLabel }}</strong>
+          <p>บันทึกรายรับหรือรายจ่ายแรกของเดือนนี้ได้เลย</p>
+          <button type="button" class="cf-primary" @click="openAddTransactionModal()">เพิ่มรายการ</button>
+        </div>
+
+        <template v-else>
+        <section v-for="group in visibleLedger" :key="group.date" class="cf-card cf-card--flush">
+          <header class="cf-lg-head">
+            <h3>{{ formatDayLabel(group.date) }}</h3>
+            <span class="num">
+              สุทธิ <b :class="group.balance < 0 ? 'tone-out' : 'tone-in'">{{ formatSigned(group.balance) }}</b>
+              · ยกไป <b>{{ group.closingBalance < 0 ? '−' : '' }}{{ formatMoney(group.closingBalance) }}</b>
+            </span>
+          </header>
+          <ul class="cf-rows">
+            <li v-for="item in group.items" :key="item.id" class="cf-tx">
+              <button type="button" class="cf-row" :disabled="isDeletingId === item.id" @click="openEditTransactionModal(item)">
+                <span class="cf-row-text">
+                  <strong>{{ item.category || 'ไม่ระบุหมวดหมู่' }}</strong>
+                  <small>
+                    <span v-if="selectedBookId === 'all' && getBookById(item.book_id)" class="cf-book-tag">
+                      <i :style="{ background: getBookById(item.book_id)?.color || 'var(--brand)' }" />{{ getBookById(item.book_id)?.name }}
+                    </span>
+                    {{ item.description || '' }}
+                  </small>
+                </span>
+                <span class="cf-row-amt num" :class="item.type === 'income' ? 'tone-in' : 'tone-out'">{{ item.type === 'income' ? '+' : '−' }}{{ formatMoney(item.amount) }}</span>
+              </button>
+              <button
+                type="button"
+                class="cf-icon-btn cf-del"
+                aria-label="ลบรายการ"
+                title="ลบรายการ"
+                :disabled="isDeletingId === item.id"
+                @click="deleteTransaction(item.id)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" /></svg>
+              </button>
+            </li>
+          </ul>
+        </section>
+        </template>
+      </div>
+
+      <!-- ===================== Recurring ===================== -->
+      <div v-show="activeTab === 'recurring'" class="cf-stack">
+        <section class="cf-card cf-rec-head">
+          <div>
+            <span>รวมต่อเดือน</span>
+            <b class="num">{{ formatMoney(recurringTotalMonthly) }}</b>
+          </div>
+          <div>
+            <span>ครบกำหนดใน 3 วัน</span>
+            <b class="num" :class="{ 'tone-soon': recurringDueSoonCount > 0 }">{{ recurringDueSoonCount }}</b>
+          </div>
+          <button type="button" class="cf-primary" @click="openAddRecurringModal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            <span>เพิ่มรายจ่ายประจำ</span>
+          </button>
+        </section>
+
+        <div v-if="isLoadingRecurring" class="cf-skel" aria-label="กำลังโหลด"><i v-for="i in 2" :key="i" /></div>
+
+        <div v-else-if="!recurringExpenses.length" class="cf-empty">
+          <strong>ยังไม่มีรายจ่ายประจำ</strong>
+          <p>บันทึกค่าเช่า ค่างวด ค่าเน็ต หรือบริการรายเดือน แล้วระบบจะเตือนเมื่อใกล้ครบกำหนด</p>
+        </div>
+
+        <section v-else class="cf-card cf-card--flush">
+          <ul class="cf-rows">
+            <li v-for="{ r, info } in recurringSorted" :key="r.id" class="cf-bill">
+              <button type="button" class="cf-bill-main" @click="openEditRecurringModal(r)">
+                <span class="cf-bill-date num" :class="`tone-${info.tone}`">{{ formatDueDate(info.nextDue) }}</span>
+                <span class="cf-row-text">
+                  <strong>{{ r.title }}</strong>
+                  <small>
+                    <span :class="`tone-${info.tone}`">{{ info.label }}</span>
+                    · ทุกวันที่ {{ r.dayOfMonthDue }}
+                    · {{ r.isIndefinite || !r.endDate ? 'ไม่มีกำหนดสิ้นสุด' : `ถึง ${formatShortDate(r.endDate)}` }}
+                    <span v-if="selectedBookId === 'all' && getBookById(r.bookId)" class="cf-book-tag">
+                      <i :style="{ background: getBookById(r.bookId)?.color || 'var(--brand)' }" />{{ getBookById(r.bookId)?.name }}
+                    </span>
+                  </small>
+                </span>
+                <span class="cf-row-amt num">{{ formatMoney(r.amount) }}</span>
+              </button>
+              <button type="button" class="cf-pay" :disabled="isPayingRecurringId === r.id" @click="payRecurring(r)">
+                {{ isPayingRecurringId === r.id ? 'กำลังบันทึก…' : 'จ่ายแล้ว' }}
+              </button>
+            </li>
+          </ul>
+        </section>
       </div>
     </div>
-
-    <!-- Expense Ranking Modal -->
-    <Teleport to="body">
-      <Transition name="backdrop">
-        <div v-if="isRankingModalOpen" class="cxm-overlay" @click.self="isRankingModalOpen = false">
-          <Transition name="modal">
-            <div v-if="isRankingModalOpen" class="cxm cxm--out" role="dialog" aria-modal="true">
-              <header class="cxm-head">
-                <span class="cxm-badge">📉</span>
-                <div class="cxm-head-txt">
-                  <h3>ลำดับรายจ่ายทุกประเภท</h3>
-                  <p>{{ expenseCategoryRankings.length }} หมวดหมู่ · รวม {{ formatCurrency(totalExpense) }}</p>
-                </div>
-                <button type="button" class="cxm-x" aria-label="ปิด" @click="isRankingModalOpen = false">✕</button>
-              </header>
-              <div class="cxm-body cxm-body--flush">
-                <ol class="cxm-rank">
-                  <li v-for="(cat, i) in expenseCategoryRankings" :key="cat.name">
-                    <span class="cxm-rank-no" :class="{ top: i < 3 }">{{ i + 1 }}</span>
-                    <div>
-                      <div class="cxm-rank-line"><strong>{{ cat.name }}</strong><b>{{ formatCurrency(cat.amount) }}</b></div>
-                      <div class="cx-bar"><i :style="{ width: `${(cat.amount / (expenseCategoryRankings[0]?.amount || 1)) * 100}%` }"></i></div>
-                      <small>{{ formatPercent((cat.amount / totalExpense) * 100) }}% ของรายจ่ายทั้งหมด</small>
-                    </div>
-                  </li>
-                </ol>
-              </div>
-              <footer class="cxm-foot cxm-foot--between">
-                <span>รายจ่ายรวมทั้งหมด</span>
-                <b>{{ formatCurrency(totalExpense) }}</b>
-              </footer>
-            </div>
-          </Transition>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- Income Ranking Modal -->
-    <Teleport to="body">
-      <Transition name="backdrop">
-        <div v-if="isIncomeRankingModalOpen" class="cxm-overlay" @click.self="isIncomeRankingModalOpen = false">
-          <Transition name="modal">
-            <div v-if="isIncomeRankingModalOpen" class="cxm cxm--in" role="dialog" aria-modal="true">
-              <header class="cxm-head">
-                <span class="cxm-badge">📈</span>
-                <div class="cxm-head-txt">
-                  <h3>ลำดับรายรับทุกประเภท</h3>
-                  <p>{{ incomeCategoryRankings.length }} หมวดหมู่ · รวม {{ formatCurrency(totalIncome) }}</p>
-                </div>
-                <button type="button" class="cxm-x" aria-label="ปิด" @click="isIncomeRankingModalOpen = false">✕</button>
-              </header>
-              <div class="cxm-body cxm-body--flush">
-                <ol class="cxm-rank">
-                  <li v-for="(cat, i) in incomeCategoryRankings" :key="cat.name">
-                    <span class="cxm-rank-no" :class="{ top: i < 3 }">{{ i + 1 }}</span>
-                    <div>
-                      <div class="cxm-rank-line"><strong>{{ cat.name }}</strong><b>{{ formatCurrency(cat.amount) }}</b></div>
-                      <div class="cx-bar"><i :style="{ width: `${(cat.amount / (incomeCategoryRankings[0]?.amount || 1)) * 100}%` }"></i></div>
-                      <small>{{ formatPercent((cat.amount / (totalIncome || 1)) * 100) }}% ของรายรับทั้งหมด</small>
-                    </div>
-                  </li>
-                </ol>
-              </div>
-              <footer class="cxm-foot cxm-foot--between">
-                <span>รายรับรวมทั้งหมด</span>
-                <b>{{ formatCurrency(totalIncome) }}</b>
-              </footer>
-            </div>
-          </Transition>
-        </div>
-      </Transition>
-    </Teleport>
 
     <!-- Add/Edit Modal -->
     <Teleport to="body">
@@ -822,13 +761,6 @@ type TransactionRow = {
   created_at: string
 }
 
-type DailySummary = {
-  date: string
-  income: number
-  expense: number
-  balance: number
-}
-
 definePageMeta({ middleware: 'auth' })
 useHead({ title: 'รายรับรายจ่าย' })
 
@@ -944,28 +876,48 @@ const handleDeleteBook = async (book: FinanceBook) => {
 const isLoading = ref(true)
 const isSubmitting = ref(false)
 const isEntryModalOpen = ref(false)
-const isRankingModalOpen = ref(false)
-const isIncomeRankingModalOpen = ref(false)
 const isDeletingId = ref('')
 const editingTransactionId = ref('')
 const errorMessage = ref('')
 const transactions = ref<TransactionRow[]>([])
 
-// Tabs state
-const activeTab = ref<'overview' | 'recurring' | 'daily' | 'analytics'>('overview')
-const tabs = [
-  { id: 'overview', label: 'ภาพรวม', icon: '📊' },
-  { id: 'recurring', label: 'รายจ่ายประจำ', icon: '🔄' },
-  { id: 'daily', label: 'รายวัน', icon: '📅' },
-  { id: 'analytics', label: 'วิเคราะห์', icon: '📈' },
-] as const
+// Sub-tabs: overview (calendar + due soon + categories), ledger (month list), recurring
+type CashTab = 'overview' | 'ledger' | 'recurring'
+const activeTab = ref<CashTab>('overview')
+const tabs: Array<{ id: CashTab, label: string }> = [
+  { id: 'overview', label: 'ภาพรวม' },
+  { id: 'ledger', label: 'รายการ' },
+  { id: 'recurring', label: 'รายจ่ายประจำ' },
+]
 
-const summaryFilterMonth = ref(getThisMonthTH())
-const transactionFilterMode = ref<'day' | 'month'>('month')
-const transactionFilterDate = ref(getTodayTH())
-const transactionFilterMonth = ref(getThisMonthTH())
-const transactionItemsPerPage = ref(20)
-const transactionCurrentPage = ref(1)
+// Every figure on the page is scoped to this month ('YYYY-MM').
+const viewMonth = ref(getThisMonthTH())
+const selectedDate = ref(getTodayTH())
+const categoryView = ref<TransactionType>('expense')
+const ledgerTypeFilter = ref<'all' | TransactionType>('all')
+const isMoreMenuOpen = ref(false)
+const moreMenuRef = ref<HTMLElement | null>(null)
+
+const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
+const TH_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const TH_WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const parseYmd = (value: string) => {
+  const [y, m, d] = value.split('-').map(Number)
+  return new Date(y || 1970, (m || 1) - 1, d || 1)
+}
+
+const shiftMonth = (delta: number) => {
+  const base = parseYmd(`${viewMonth.value}-01`)
+  base.setMonth(base.getMonth() + delta)
+  viewMonth.value = `${base.getFullYear()}-${pad2(base.getMonth() + 1)}`
+}
+
+const runMenuAction = (action: () => unknown) => {
+  isMoreMenuOpen.value = false
+  void action()
+}
 
 const form = reactive({
   entryDate: getTodayTH(),
@@ -1075,21 +1027,50 @@ const formatDate = (dateString: string) => new Date(dateString).toLocaleDateStri
   day: '2-digit', month: 'short', year: 'numeric',
 })
 
-const currentMonthYearLabel = computed(() => {
-  if (!summaryFilterMonth.value) return 'เดือนนี้'
-  const [yearStr, monthStr] = summaryFilterMonth.value.split('-')
-  if (!yearStr || !monthStr) return 'เดือนนี้'
-  const year = Number(yearStr) + 543
-  const monthNames = [
-    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
-    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
-  ]
-  const monthName = monthNames[Number(monthStr) - 1] || 'ไม่ระบุ'
-  return `${monthName} ${year}`
+const formatMoney = (amount: number) => new Intl.NumberFormat('th-TH', {
+  minimumFractionDigits: 0, maximumFractionDigits: 2,
+}).format(Math.abs(amount))
+
+const formatSigned = (amount: number) => `${amount < 0 ? '−' : amount > 0 ? '+' : ''}${formatMoney(amount)}`
+
+// Short figure for calendar cells: 12,500 -> 12.5k
+const formatCompact = (amount: number) => {
+  if (amount >= 10_000) return `${(Math.round(amount / 100) / 10).toLocaleString('en-US')}k`
+  return Math.round(amount).toLocaleString('en-US')
+}
+
+const formatDayLabel = (date: string) => {
+  const d = parseYmd(date)
+  return `${TH_WEEKDAYS[d.getDay()]}. ${d.getDate()} ${TH_MONTHS_SHORT[d.getMonth()]}`
+}
+
+const formatDueDate = (date: Date) => `${date.getDate()} ${TH_MONTHS_SHORT[date.getMonth()]}`
+
+const monthLabel = computed(() => {
+  const d = parseYmd(`${viewMonth.value}-01`)
+  return `${TH_MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`
 })
 
-const totalIncome = computed(() => transactions.value.filter(i => i.type === 'income').reduce((s, i) => s + i.amount, 0))
-const totalExpense = computed(() => transactions.value.filter(i => i.type === 'expense').reduce((s, i) => s + i.amount, 0))
+const isCurrentMonth = computed(() => viewMonth.value === getThisMonthTH())
+
+const monthTransactions = computed(() => transactions.value.filter(i => i.entry_date.startsWith(viewMonth.value)))
+
+const monthOpeningBalance = computed(() => {
+  const cutoff = `${viewMonth.value}-01`
+  return transactions.value
+    .filter(t => t.entry_date < cutoff)
+    .reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0)
+})
+
+const bookBalance = computed(() => transactions.value.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0))
+
+// Summary card scope: the viewed month, or every transaction in the selected book(s).
+const summaryScope = ref<'month' | 'all'>('month')
+const summaryTransactions = computed(() => summaryScope.value === 'all' ? transactions.value : monthTransactions.value)
+
+const sumByType = (items: TransactionRow[], type: TransactionType) => items.filter(i => i.type === type).reduce((s, i) => s + i.amount, 0)
+const totalIncome = computed(() => sumByType(summaryTransactions.value, 'income'))
+const totalExpense = computed(() => sumByType(summaryTransactions.value, 'expense'))
 const remainingBalance = computed(() => totalIncome.value - totalExpense.value)
 const overspentAmount = computed(() => Math.max(totalExpense.value - totalIncome.value, 0))
 
@@ -1100,20 +1081,24 @@ const expenseProgressPercent = computed(() => {
   return Math.min((totalExpense.value / totalIncome.value) * 100, 100)
 })
 
-const remainingProgressPercent = computed(() => {
-  if (totalIncome.value <= 0) return 0
-  return Math.min(Math.max((remainingBalance.value / totalIncome.value) * 100, 0), 100)
+const daysLeftInMonth = computed(() => {
+  if (!isCurrentMonth.value) return 0
+  const today = parseYmd(getTodayTH())
+  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+  return lastDay - today.getDate()
 })
 
-const expenseProgressText = computed(() => {
-  if (totalIncome.value <= 0) return totalExpense.value > 0 ? 'มีรายจ่าย แต่ยังไม่มีรายรับ' : 'รอข้อมูล'
-  return `ใช้ไป ${formatPercent((totalExpense.value / totalIncome.value) * 100)}% ของรายรับ`
-})
-
-const remainingProgressText = computed(() => {
-  if (totalIncome.value <= 0) return 'รอข้อมูลรายรับ'
-  if (remainingBalance.value < 0) return 'รายจ่ายเกินรายรับ'
-  return `คงเหลือ ${formatPercent((remainingBalance.value / totalIncome.value) * 100)}% ของรายรับ`
+const summaryCaption = computed(() => {
+  const isMonth = summaryScope.value === 'month'
+  const where = isMonth ? 'ในเดือนนี้' : 'ในสมุดนี้'
+  if (totalIncome.value <= 0) {
+    return totalExpense.value > 0 ? `มีรายจ่าย แต่ยังไม่มีรายรับ${where}` : `ยังไม่มีรายการ${where}`
+  }
+  let text = `ใช้ไป ${formatPercent((totalExpense.value / totalIncome.value) * 100)}% ของรายรับ${isMonth ? 'เดือนนี้' : 'ทั้งหมด'}`
+  if (overspentAmount.value > 0) text += ` · เกินรายรับ ${formatMoney(overspentAmount.value)}`
+  if (isMonth && isCurrentMonth.value) text += ` · เหลืออีก ${daysLeftInMonth.value} วัน`
+  if (!isMonth) text += ` · ${summaryTransactions.value.length.toLocaleString('th-TH')} รายการ`
+  return text
 })
 
 const isEditing = computed(() => Boolean(editingTransactionId.value))
@@ -1124,46 +1109,26 @@ const submitButtonText = computed(() => {
   return isEditing.value ? 'บันทึกการแก้ไข' : 'บันทึกรายการ'
 })
 
-const topExpenseCategory = computed(() => {
-  const categoryTotals = transactions.value
-    .filter(i => i.type === 'expense')
+// Category totals for the viewed month, largest first, with share of the month total.
+const categoryRows = computed(() => {
+  const type = categoryView.value
+  const totals = monthTransactions.value
+    .filter(i => i.type === type)
     .reduce<Record<string, number>>((acc, i) => {
       const key = i.category?.trim() || 'ไม่ระบุหมวดหมู่'
       acc[key] = (acc[key] || 0) + i.amount
       return acc
     }, {})
-  const [name, amount] = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1])[0] || ['-', 0]
-  return { name, amount }
+  const rows = Object.entries(totals).sort((a, b) => b[1] - a[1])
+  const sum = sumByType(monthTransactions.value, type)
+  const max = rows[0]?.[1] || 1
+  return rows.map(([name, amount]) => ({
+    name,
+    amount,
+    width: Math.max(2, (amount / max) * 100),
+    pct: formatPercent(sum > 0 ? (amount / sum) * 100 : 0),
+  }))
 })
-
-const expenseCategoryRankings = computed(() => {
-  const categoryTotals = transactions.value
-    .filter(i => i.type === 'expense')
-    .reduce<Record<string, number>>((acc, i) => {
-      const key = i.category?.trim() || 'ไม่ระบุหมวดหมู่'
-      acc[key] = (acc[key] || 0) + i.amount
-      return acc
-    }, {})
-  return Object.entries(categoryTotals)
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, amount]) => ({ name, amount }))
-})
-
-const incomeCategoryRankings = computed(() => {
-  const categoryTotals = transactions.value
-    .filter(i => i.type === 'income')
-    .reduce<Record<string, number>>((acc, i) => {
-      const key = i.category?.trim() || 'ไม่ระบุหมวดหมู่'
-      acc[key] = (acc[key] || 0) + i.amount
-      return acc
-    }, {})
-  return Object.entries(categoryTotals)
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, amount]) => ({ name, amount }))
-})
-
-const topExpenseCategories = computed(() => expenseCategoryRankings.value.slice(0, 3))
-const bottomExpenseCategories = computed(() => [...expenseCategoryRankings.value].reverse().slice(0, 3))
 
 const categoryComboboxRef = ref<HTMLElement | null>(null)
 const categorySearch = ref('')
@@ -1215,6 +1180,9 @@ const selectHighlightedCategory = () => {
 }
 
 const handleClickOutsideCombobox = (e: MouseEvent) => {
+  if (isMoreMenuOpen.value && moreMenuRef.value && !moreMenuRef.value.contains(e.target as Node)) {
+    isMoreMenuOpen.value = false
+  }
   if (categoryComboboxRef.value && !categoryComboboxRef.value.contains(e.target as Node)) {
     isCategoryDropdownOpen.value = false
     // If user typed something but didn't select, commit what they typed
@@ -1235,55 +1203,7 @@ watch(() => form.type, () => {
   isCategoryDropdownOpen.value = false
 }, { flush: 'sync' })
 
-const dailySummaries = computed<DailySummary[]>(() => {
-  let source = transactions.value
-  if (summaryFilterMonth.value) source = source.filter(i => i.entry_date.startsWith(summaryFilterMonth.value))
-  const grouped = source.reduce<Record<string, DailySummary>>((acc, i) => {
-    const d = acc[i.entry_date] ?? { date: i.entry_date, income: 0, expense: 0, balance: 0 }
-    acc[i.entry_date] = d
-    if (i.type === 'income') d.income += i.amount
-    else d.expense += i.amount
-    d.balance = d.income - d.expense
-    return acc
-  }, {})
-  return Object.values(grouped).sort((a, b) => b.date.localeCompare(a.date))
-})
-
-const filteredTransactions = computed(() => {
-  let source = transactions.value
-  if (transactionFilterMode.value === 'day' && transactionFilterDate.value)
-    source = source.filter(i => i.entry_date === transactionFilterDate.value)
-  if (transactionFilterMode.value === 'month' && transactionFilterMonth.value)
-    source = source.filter(i => i.entry_date.startsWith(transactionFilterMonth.value))
-  return source
-})
-
-// Calculate opening balance from transactions before the filtered period
-const openingBalance = computed(() => {
-  let cutoffDate = ''
-
-  if (transactionFilterMode.value === 'day' && transactionFilterDate.value) {
-    cutoffDate = transactionFilterDate.value
-  } else if (transactionFilterMode.value === 'month' && transactionFilterMonth.value) {
-    cutoffDate = `${transactionFilterMonth.value}-01`
-  }
-
-  if (!cutoffDate) return 0
-
-  // Sum all transactions before the cutoff date
-  const previousTransactions = transactions.value.filter(t => t.entry_date < cutoffDate)
-  let balance = 0
-  for (const tx of previousTransactions) {
-    if (tx.type === 'income') {
-      balance += tx.amount
-    } else {
-      balance -= tx.amount
-    }
-  }
-  return balance
-})
-
-// Group transactions by date for ledger view
+// Group the viewed month by day with opening/closing balances carried from earlier months.
 type LedgerTransaction = TransactionRow & { runningBalance: number }
 type LedgerDayGroup = {
   date: string
@@ -1295,104 +1215,121 @@ type LedgerDayGroup = {
   closingBalance: number
 }
 
-const filteredTransactionsByDate = computed<LedgerDayGroup[]>(() => {
-  const source = filteredTransactions.value
-
-  // Group by date
-  const grouped = source.reduce<Record<string, TransactionRow[]>>((acc, item) => {
-    const dateKey = item.entry_date
-    const dayItems = acc[dateKey] ?? []
+const monthLedger = computed<LedgerDayGroup[]>(() => {
+  const grouped = monthTransactions.value.reduce<Record<string, TransactionRow[]>>((acc, item) => {
+    const dayItems = acc[item.entry_date] ?? []
     dayItems.push(item)
-    acc[dateKey] = dayItems
+    acc[item.entry_date] = dayItems
     return acc
   }, {})
 
-  // Sort dates ascending for chronological order (oldest first)
-  const sortedDates = Object.keys(grouped).sort((a, b) => a.localeCompare(b))
-
-  // Start with opening balance from previous period
-  let runningBalance = openingBalance.value
-
-  const result = sortedDates.map(date => {
-    const dayItems = grouped[date] ?? []
-
-    // Sort items within the day by created_at (chronological order)
-    dayItems.sort((a, b) => {
-      const timeA = new Date(a.created_at).getTime()
-      const timeB = new Date(b.created_at).getTime()
-      return timeA - timeB
-    })
-
-    const totalIncome = dayItems.filter(i => i.type === 'income').reduce((s, i) => s + i.amount, 0)
-    const totalExpense = dayItems.filter(i => i.type === 'expense').reduce((s, i) => s + i.amount, 0)
-    const dayBalance = totalIncome - totalExpense
-
-    // Opening balance = balance from previous day
-    const dayOpeningBalance = runningBalance
-
-    // Calculate running balance for each item
-    const itemsWithBalance: LedgerTransaction[] = dayItems.map(item => {
-      if (item.type === 'income') {
-        runningBalance += item.amount
-      } else {
-        runningBalance -= item.amount
-      }
+  let runningBalance = monthOpeningBalance.value
+  return Object.keys(grouped)
+    .sort((a, b) => a.localeCompare(b))
+    .map((date) => {
+      const dayItems = [...(grouped[date] ?? [])].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+      const dayIncome = dayItems.filter(i => i.type === 'income').reduce((s, i) => s + i.amount, 0)
+      const dayExpense = dayItems.filter(i => i.type === 'expense').reduce((s, i) => s + i.amount, 0)
+      const openingBalance = runningBalance
+      const items = dayItems.map((item) => {
+        runningBalance += item.type === 'income' ? item.amount : -item.amount
+        return { ...item, runningBalance }
+      })
       return {
-        ...item,
-        runningBalance
+        date,
+        items,
+        totalIncome: dayIncome,
+        totalExpense: dayExpense,
+        balance: dayIncome - dayExpense,
+        openingBalance,
+        closingBalance: runningBalance,
       }
     })
-
-    // Closing balance = opening + day's net change
-    const closingBalance = runningBalance
-
-    return {
-      date,
-      items: itemsWithBalance,
-      totalIncome,
-      totalExpense,
-      balance: dayBalance,
-      openingBalance: dayOpeningBalance,
-      closingBalance
-    }
-  })
-
-  // Keep chronological order (oldest to newest) for display
-  return result
 })
 
-const transactionTotalPages = computed(() => Math.ceil(filteredTransactionsByDate.value.length / transactionItemsPerPage.value))
+const ledgerByDate = computed(() => Object.fromEntries(monthLedger.value.map(group => [group.date, group])) as Record<string, LedgerDayGroup>)
 
-const paginatedLedgerGroups = computed(() => {
-  const start = (transactionCurrentPage.value - 1) * transactionItemsPerPage.value
-  const end = start + transactionItemsPerPage.value
-  return filteredTransactionsByDate.value.slice(start, end)
+// Newest day first; the type filter hides rows but keeps each day's real totals.
+const visibleLedger = computed(() => {
+  const filter = ledgerTypeFilter.value
+  return [...monthLedger.value]
+    .reverse()
+    .map(group => ({ ...group, items: filter === 'all' ? group.items : group.items.filter(i => i.type === filter) }))
+    .filter(group => group.items.length > 0)
 })
 
-const transactionPageInfo = computed(() => {
-  const totalDays = filteredTransactionsByDate.value.length
-  const totalItems = filteredTransactions.value.length
-  if (totalDays === 0) return 'ไม่มีรายการ'
-  const start = (transactionCurrentPage.value - 1) * transactionItemsPerPage.value + 1
-  const end = Math.min(transactionCurrentPage.value * transactionItemsPerPage.value, totalDays)
-  return `แสดง ${start}-${end} จาก ${totalDays} วัน (${totalItems} รายการ)`
+/* ---------------- Calendar ---------------- */
+
+const daysInViewMonth = computed(() => {
+  const d = parseYmd(`${viewMonth.value}-01`)
+  return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
 })
 
-watch([
-  transactionFilterMode,
-  transactionFilterDate,
-  transactionFilterMonth,
-], () => {
-  // Set to last page (newest dates) after filter change
-  nextTick(() => {
-    transactionCurrentPage.value = transactionTotalPages.value || 1
-  })
+// Recurring expenses still unpaid in the viewed month. Paying one moves its
+// startDate past the due day, so it drops off the calendar automatically.
+const recurringDueByDate = computed(() => {
+  const map: Record<string, BackendRecurringExpense[]> = {}
+  for (const r of recurringExpenses.value) {
+    const day = Math.min(Math.max(1, r.dayOfMonthDue || 1), daysInViewMonth.value)
+    const date = `${viewMonth.value}-${pad2(day)}`
+    const start = r.startDate ? r.startDate.slice(0, 10) : ''
+    const end = r.endDate ? r.endDate.slice(0, 10) : ''
+    if (start && date < start) continue
+    if (!r.isIndefinite && end && date > end) continue
+    ;(map[date] ||= []).push(r)
+  }
+  return map
 })
 
-watch(transactionTotalPages, (totalPages) => {
-  if (transactionCurrentPage.value > totalPages)
-    transactionCurrentPage.value = Math.max(totalPages, 1)
+type CalendarCell = {
+  date: string
+  day: number
+  income: number
+  expense: number
+  level: number
+  dueCount: number
+  isToday: boolean
+  isFuture: boolean
+  ariaLabel: string
+}
+
+const calendarCells = computed<Array<CalendarCell | null>>(() => {
+  const first = parseYmd(`${viewMonth.value}-01`)
+  const today = getTodayTH()
+  const maxExpense = Math.max(0, ...monthLedger.value.map(g => g.totalExpense))
+  const cells: Array<CalendarCell | null> = Array.from({ length: first.getDay() }, () => null)
+
+  for (let day = 1; day <= daysInViewMonth.value; day++) {
+    const date = `${viewMonth.value}-${pad2(day)}`
+    const group = ledgerByDate.value[date]
+    const expense = group?.totalExpense ?? 0
+    const income = group?.totalIncome ?? 0
+    const dueCount = recurringDueByDate.value[date]?.length ?? 0
+    const ratio = maxExpense > 0 ? expense / maxExpense : 0
+    const level = expense <= 0 ? 0 : ratio <= 0.25 ? 1 : ratio <= 0.5 ? 2 : ratio <= 0.75 ? 3 : 4
+    const parts = [`${day} ${TH_MONTHS[first.getMonth()]}`]
+    if (expense) parts.push(`จ่าย ${formatMoney(expense)} บาท`)
+    if (income) parts.push(`รับ ${formatMoney(income)} บาท`)
+    if (dueCount) parts.push(`ครบกำหนดรายจ่ายประจำ ${dueCount} รายการ`)
+    cells.push({ date, day, income, expense, level, dueCount, isToday: date === today, isFuture: date > today, ariaLabel: parts.join(', ') })
+  }
+  while (cells.length % 7 !== 0) cells.push(null)
+  return cells
 })
+
+const defaultSelectedDate = () => {
+  if (isCurrentMonth.value) return getTodayTH()
+  const days = monthLedger.value
+  return days.length ? days[days.length - 1]!.date : `${viewMonth.value}-01`
+}
+
+watch(viewMonth, () => {
+  selectedDate.value = defaultSelectedDate()
+})
+
+const selectedDay = computed(() => ledgerByDate.value[selectedDate.value] || null)
+const selectedDues = computed(() => recurringDueByDate.value[selectedDate.value] || [])
+const selectedDateLabel = computed(() => `${formatDayLabel(selectedDate.value)}${selectedDate.value === getTodayTH() ? ' · วันนี้' : ''}`)
 
 const resetForm = () => {
   form.entryDate = getTodayTH()
@@ -1424,8 +1361,9 @@ const normalizeRows = (rows: BackendTransaction[]): TransactionRow[] => rows.map
   amount: Number(row.amount || 0), created_at: String(row.transactionDate || ''),
 }))
 
-const openAddTransactionModal = () => {
+const openAddTransactionModal = (date?: string) => {
   resetForm()
+  if (typeof date === 'string' && date) form.entryDate = date
   form.bookId = selectedBookId.value !== 'all' ? selectedBookId.value : (defaultBook.value?.id || books.value[0]?.id || '')
   isEntryModalOpen.value = true
 }
@@ -1630,54 +1568,14 @@ const getDueInfo = (r: BackendRecurringExpense) => {
   const diffTime = dueOnly.getTime() - todayOnly.getTime()
   const daysUntil = Math.round(diffTime / (1000 * 3600 * 24))
 
-  // คำนวณ countdown แบบละเอียด (วัน ชม:นาที:วินาที)
-  const dueTarget = new Date(nextDue.getFullYear(), nextDue.getMonth(), nextDue.getDate(), 23, 59, 59)
-  const remainingMs = dueTarget.getTime() - now.getTime()
+  let label = `อีก ${daysUntil} วัน`
+  if (daysUntil < 0) label = `เลยกำหนด ${Math.abs(daysUntil)} วัน`
+  else if (daysUntil === 0) label = 'ครบกำหนดวันนี้'
+  else if (daysUntil === 1) label = 'พรุ่งนี้'
 
-  let countdownText = ''
-  if (remainingMs < 0) {
-    countdownText = 'เลยกำหนด'
-  } else if (daysUntil === 0) {
-    const totalSec = Math.floor(remainingMs / 1000)
-    const h = String(Math.floor(totalSec / 3600)).padStart(2, '0')
-    const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0')
-    const s = String(totalSec % 60).padStart(2, '0')
-    countdownText = `${h}:${m}:${s}`
-  } else {
-    const totalSec = Math.floor(remainingMs / 1000)
-    const h = String(Math.floor((totalSec % (3600 * 24)) / 3600)).padStart(2, '0')
-    const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0')
-    const s = String(totalSec % 60).padStart(2, '0')
-    countdownText = `${daysUntil} วัน ${h}:${m}:${s}`
-  }
+  const tone: 'late' | 'soon' | 'normal' = daysUntil <= 0 ? 'late' : daysUntil <= 3 ? 'soon' : 'normal'
 
-  let label = ''
-  let statusClass = ''
-
-  if (daysUntil === 0) {
-    label = 'ครบกำหนดวันนี้'
-    statusClass = 'bg-rose-500/15 text-rose-400 border-rose-500/30'
-  } else if (daysUntil < 0) {
-    label = `เลยกำหนด ${Math.abs(daysUntil)} วัน`
-    statusClass = 'bg-rose-500/15 text-rose-400 border-rose-500/30'
-  } else if (daysUntil <= 3) {
-    label = `อีก ${daysUntil} วัน`
-    statusClass = 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-  } else {
-    label = `อีก ${daysUntil} วัน`
-    statusClass = 'bg-gray-800 text-gray-400 border-gray-700/60'
-  }
-
-  // คำนวณ progress bar (จากวันที่เริ่มรอบจนถึงวันครบกำหนด)
-  const startDate = r.startDate
-    ? new Date(r.startDate)
-    : new Date(now.getFullYear(), now.getMonth(), 1)
-  const totalDuration = nextDue.getTime() - startDate.getTime()
-  const elapsed = now.getTime() - startDate.getTime()
-  const progress = totalDuration > 0 ? Math.max(0, Math.min(1, elapsed / totalDuration)) : 0
-  const progressPercent = Math.round(progress * 100)
-
-  return { nextDue, daysUntil, label, statusClass, countdownText, progress, progressPercent }
+  return { nextDue, daysUntil, label, tone }
 }
 
 const recurringExpenses = ref<BackendRecurringExpense[]>([])
@@ -1734,17 +1632,14 @@ const indefiniteRecurringExpenses = computed(() => {
 })
 
 const recurringTotalMonthly = computed(() => recurringExpenses.value.reduce((s, r) => s + r.amount, 0))
-const recurringDueSoonCount = computed(() => recurringExpenses.value.filter(r => {
-  const info = getDueInfo(r)
-  return info.daysUntil <= 3
-}).length)
 
-const dailySummaryTotals = computed(() => {
-  const list = dailySummaries.value
-  const income = list.reduce((s, d) => s + d.income, 0)
-  const expense = list.reduce((s, d) => s + d.expense, 0)
-  return { income, expense, balance: income - expense }
-})
+// All recurring items ordered by how soon they are due (overdue first).
+const recurringSorted = computed(() => [...recurringExpenses.value]
+  .map(r => ({ r, info: getDueInfo(r) }))
+  .sort((a, b) => a.info.daysUntil - b.info.daysUntil))
+
+const dueSoon = computed(() => recurringSorted.value.filter(x => x.info.daysUntil <= 7))
+const recurringDueSoonCount = computed(() => recurringSorted.value.filter(x => x.info.daysUntil <= 3).length)
 
 const loadRecurringExpenses = async () => {
   isLoadingRecurring.value = true
@@ -1912,12 +1807,12 @@ onMounted(async () => {
   loadRecurringExpenses()
   document.addEventListener('mousedown', handleClickOutsideCombobox)
 
-  // Start countdown timer for recurring expenses
+  // Re-evaluate due dates once a minute so "today / overdue" flips over at midnight
   recurringCountdownTimer = setInterval(() => {
     if (recurringExpenses.value.length > 0) {
       forceRecurringUpdate.value++
     }
-  }, 1000)
+  }, 60_000)
 })
 
 onUnmounted(() => {
@@ -2014,13 +1909,7 @@ const getExportFilenamePrefix = (ext: string) => {
 }
 
 const openExportModal = () => {
-  if (summaryFilterMonth.value) {
-    exportMonth.value = summaryFilterMonth.value
-  } else if (transactionFilterMonth.value) {
-    exportMonth.value = transactionFilterMonth.value
-  } else {
-    exportMonth.value = getThisMonthTH()
-  }
+  exportMonth.value = viewMonth.value || getThisMonthTH()
 
   if (exportMonth.value) {
     const [y] = exportMonth.value.split('-')
@@ -2232,218 +2121,616 @@ const exportToPDF = async () => {
 </script>
 
 <style scoped>
-.cx { width: 100%; max-width: 1240px; min-width: 0; box-sizing: border-box; margin: 0 auto; padding: 24px 18px 96px; display: flex; flex-direction: column; gap: 18px; color: var(--text-primary); }
-.cx *, .cx *::before, .cx *::after { box-sizing: border-box; }
-.cx :is(h1, h2, h3, p, ol, ul) { margin: 0; }
-.cx :is(ol, ul) { padding: 0; list-style: none; }
-.cx .in { color: var(--ink-emerald); }
-.cx .out { color: var(--ink-rose); }
-.cx .amber { color: var(--ink-amber); }
-.cx button { cursor: pointer; font-family: inherit; }
-.cx button:disabled { opacity: .45; cursor: not-allowed; }
-
-/* ───── header ───── */
-.cx-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; min-width: 0; }
-.cx-head-title { min-width: 0; }
-.cx-head h1 { font-size: 32px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; margin-top: 4px; }
-.cx-head-title p { margin-top: 6px; font-size: 13px; color: var(--text-muted); }
-.cx-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--brand-ink); }
-.cx-eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 22%, transparent); }
-.cx-eyebrow--light { color: #c7d2fe; }
-.cx-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.cx-ghost, .cx-solid { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; font-size: 13px; font-weight: 700; transition: transform .15s, background .15s, box-shadow .15s; }
-.cx-ghost { border: 1px solid var(--border-default); background: var(--bg-card); color: var(--text-secondary); }
-.cx-ghost:not(:disabled):hover { background: var(--bg-elevated); color: var(--text-primary); }
-.cx-solid { border: 0; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-2)); box-shadow: 0 8px 22px -8px var(--brand); }
-.cx-solid:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 12px 26px -8px var(--brand); }
-.cx-spin { display: inline-block; animation: cx-rot 1s linear infinite; }
-@keyframes cx-rot { to { transform: rotate(360deg); } }
-
-/* ───── wallets ───── */
-.cx-wallets { display: flex; align-items: center; gap: 12px; }
-.cx-wallet-row { flex: 1; min-width: 0; display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
-.cx-wallet-row::-webkit-scrollbar { display: none; }
-.cx-wallet { --bk: var(--brand); flex-shrink: 0; display: flex; align-items: center; gap: 10px; min-width: 150px; padding: 10px 16px 10px 10px; border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-secondary); text-align: left; transition: transform .15s, border-color .15s, box-shadow .15s; }
-.cx-wallet:hover { transform: translateY(-1px); border-color: var(--border-default); }
-.cx-wallet.on { border-color: var(--bk); background: color-mix(in srgb, var(--bk) 12%, var(--bg-card)); color: var(--text-primary); box-shadow: 0 10px 24px -14px var(--bk); }
-.cx-wallet-ico { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--bg-elevated); font-size: 18px; }
-.cx-wallet-ico--tint { background: color-mix(in srgb, var(--bk) 20%, transparent); }
-.cx-wallet-txt { display: flex; flex-direction: column; min-width: 0; }
-.cx-wallet-txt strong { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
-.cx-wallet-txt small { font-size: 11px; color: var(--text-muted); }
-.cx-wallet-tools { display: flex; gap: 6px; flex-shrink: 0; }
-.cx-pill { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-secondary); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.cx-pill:hover { color: var(--text-primary); background: var(--bg-elevated); }
-.cx-pill--accent { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand-ink); }
-
-.cx-alert { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ink-amber) 40%, transparent); background: color-mix(in srgb, var(--ink-amber) 10%, transparent); color: var(--ink-amber); font-size: 13px; font-weight: 600; }
-
-/* ───── summary ───── */
-.cx-summary { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; min-width: 0; }
-.cx-balance { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 26px; border-radius: 26px; color: #fff; background: linear-gradient(135deg, #1e3a8a, #312e81); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 24px 50px -28px #1e3a8a; }
-.cx-balance::before, .cx-balance::after { content: ''; position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .05); pointer-events: none; }
-.cx-balance::before { width: 220px; height: 220px; right: -60px; top: -90px; }
-.cx-balance::after { width: 140px; height: 140px; left: 38%; bottom: -80px; }
-.cx-balance-info { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
-.cx-balance-amt { font-size: 38px; font-weight: 800; letter-spacing: -.035em; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.cx-balance-amt.neg { color: #ffd1d6; }
-.cx-state { padding: 3px 12px; border-radius: 99px; background: rgba(255, 255, 255, .12); color: #e0e7ff; font-size: 11px; font-weight: 800; backdrop-filter: blur(4px); }
-.cx-balance-note { font-size: 12px; color: #c7d2fe; }
-.cx-gauge { position: relative; z-index: 1; width: 104px; height: 104px; flex-shrink: 0; }
-.cx-gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.cx-gauge circle { fill: none; stroke-width: 9; }
-.cx-gauge-bg { stroke: rgba(255, 255, 255, .12); }
-.cx-gauge-fg { stroke: #fff; stroke-linecap: round; transition: stroke-dasharray .6s; }
-.cx-gauge > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.cx-gauge b { font-size: 20px; font-weight: 800; line-height: 1; }
-.cx-gauge small { font-size: 10px; opacity: .8; margin-top: 2px; }
-
-.cx-kpi { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 20px; border-radius: 22px; background: var(--bg-card); border: 1px solid var(--border-subtle); }
-.cx-kpi-top { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
-.cx-kpi-top button { margin-left: auto; height: 26px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary); font-size: 11px; font-weight: 700; }
-.cx-kpi-ico { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; font-size: 15px; font-weight: 800; }
-.cx-kpi--in .cx-kpi-ico { background: color-mix(in srgb, var(--ink-emerald) 16%, transparent); color: var(--ink-emerald); }
-.cx-kpi--out .cx-kpi-ico { background: color-mix(in srgb, var(--ink-rose) 16%, transparent); color: var(--ink-rose); }
-.cx-kpi > b { font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.cx-kpi--in > b { color: var(--ink-emerald); }
-.cx-kpi--out > b { color: var(--ink-rose); }
-.cx-kpi > small { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* ───── tabs ───── */
-.cx-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--bg-elevated); overflow-x: auto; scrollbar-width: none; align-self: flex-start; max-width: 100%; }
-.cx-tabs::-webkit-scrollbar { display: none; }
-.cx-tab { flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 999px; border: 0; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 700; transition: background .15s, color .15s; }
-.cx-tab:hover { color: var(--text-primary); }
-.cx-tab.on { background: var(--bg-card); color: var(--brand-ink); box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
-.cx-tab em { font-style: normal; min-width: 20px; padding: 1px 7px; border-radius: 99px; background: var(--brand-soft); color: var(--brand-ink); font-size: 10px; font-weight: 800; text-align: center; }
-.cx-pane { display: flex; flex-direction: column; gap: 14px; }
-
-/* ───── shared ───── */
-.cx-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; min-width: 0; }
-.cx-card { min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 22px; background: var(--bg-card); border: 1px solid var(--border-subtle); }
-.cx-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.cx-card-head h2 { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
-.cx-card-head p { margin-top: 2px; font-size: 12px; color: var(--text-muted); }
-.cx-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cx-field { height: 38px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); font-size: 13px; }
-.cx-field:focus { outline: 2px solid color-mix(in srgb, var(--brand) 35%, transparent); border-color: var(--brand); }
-.cx-push { margin-left: auto; }
-.cx-count { padding: 5px 12px; border-radius: 99px; background: var(--bg-elevated); font-size: 12px; font-weight: 700; color: var(--text-secondary); }
-.cx-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.cx-stats > div { padding: 14px 16px; border-radius: 16px; background: var(--bg-elevated); }
-.cx-stats span { display: block; font-size: 11px; color: var(--text-muted); }
-.cx-stats b { display: block; margin-top: 4px; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.cx-stats b small { font-size: 11px; font-weight: 600; color: var(--text-muted); }
-.cx-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 52px 20px; text-align: center; border-radius: 22px; border: 1px dashed var(--border-default); background: color-mix(in srgb, var(--bg-card) 60%, transparent); }
-.cx-empty > span { font-size: 38px; }
-.cx-empty p { max-width: 420px; font-size: 12px; color: var(--text-muted); }
-.cx-skel { display: grid; gap: 10px; }
-.cx-skel i { height: 76px; border-radius: 18px; background: var(--bg-elevated); animation: cx-pulse 1.2s ease-in-out infinite; }
-@keyframes cx-pulse { 50% { opacity: .5; } }
-.cx-bar { height: 7px; border-radius: 99px; overflow: hidden; background: var(--bg-elevated); }
-.cx-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ink-rose), color-mix(in srgb, var(--ink-rose) 60%, var(--ink-amber))); transition: width .5s; }
-.cx-tag { display: inline-flex; padding: 1px 9px; border-radius: 99px; font-size: 10px; font-weight: 700; }
-
-/* ───── ranking ───── */
-.cx-rank { display: flex; flex-direction: column; gap: 14px; }
-.cx-rank li { display: flex; align-items: center; gap: 12px; }
-.cx-rank-no { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--ink-rose) 16%, transparent); color: var(--ink-rose); font-size: 13px; font-weight: 800; }
-.cx-rank--in .cx-rank-no { background: color-mix(in srgb, var(--ink-emerald) 16%, transparent); color: var(--ink-emerald); }
-.cx-rank--in .cx-bar i { background: linear-gradient(90deg, var(--ink-emerald), color-mix(in srgb, var(--ink-emerald) 60%, var(--ink-sky))); }
-.cx-rank-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-.cx-rank-line { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
-.cx-rank-line strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cx-rank-line b { font-variant-numeric: tabular-nums; }
-.cx-rank li > em { font-style: normal; width: 44px; text-align: right; font-size: 12px; font-weight: 700; color: var(--text-muted); }
-
-/* ───── recurring ───── */
-.cx-group { display: flex; flex-direction: column; gap: 12px; }
-.cx-group h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--text-secondary); }
-.cx-group h3 em { font-style: normal; padding: 1px 9px; border-radius: 99px; background: var(--bg-elevated); font-size: 11px; }
-.cx-bills { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
-.cx-bill { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 22px; background: var(--bg-card); border: 1px solid var(--border-subtle); cursor: pointer; transition: transform .15s, border-color .15s; }
-.cx-bill:hover { transform: translateY(-2px); border-color: var(--border-default); }
-.cx-bill-main { display: flex; align-items: center; gap: 14px; }
-.cx-ring { --p: 0; --c: var(--ink-amber); width: 52px; height: 52px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--bg-elevated) 0); position: relative; }
-.cx-ring.late { --c: var(--ink-rose); }
-.cx-ring::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--bg-card); }
-.cx-ring span { position: relative; font-size: 11px; font-weight: 800; }
-.cx-bill-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
-.cx-bill-title strong { font-size: 15px; overflow-wrap: anywhere; }
-.cx-bill-title small { font-size: 11px; color: var(--text-muted); }
-.cx-bill-amt { font-size: 18px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.cx-bill-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px dashed var(--border-subtle); }
-.cx-badge { padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; }
-.cx-countdown { flex: 1; font-size: 11px; font-weight: 700; color: var(--ink-amber); }
-.cx-paid { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ink-emerald) 38%, transparent); background: color-mix(in srgb, var(--ink-emerald) 14%, transparent); color: var(--ink-emerald); font-size: 12px; font-weight: 800; }
-.cx-paid:not(:disabled):hover { background: var(--ink-emerald); color: #fff; }
-
-/* ───── daily ───── */
-.cx-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
-.cx-day { display: grid; grid-template-columns: 54px 1fr; gap: 10px 14px; padding: 14px; border-radius: 22px; background: var(--bg-card); border: 1px solid var(--border-subtle); }
-.cx-day-date { grid-row: span 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 0; border-radius: 16px; background: var(--brand-soft); color: var(--brand-ink); }
-.cx-day-date b { font-size: 22px; line-height: 1; }
-.cx-day-date span { font-size: 10px; margin-top: 2px; }
-.cx-day-name { display: flex; flex-direction: column; justify-content: center; }
-.cx-day-name strong { font-size: 14px; }
-.cx-day-name small { font-size: 11px; color: var(--text-muted); }
-.cx-day-fig { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.cx-day-fig span { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: var(--bg-elevated); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
-.cx-day-fig small { font-size: 10px; font-weight: 600; color: var(--text-muted); }
-
-/* ───── ledger ───── */
-.cx-ledger { display: flex; flex-direction: column; gap: 14px; }
-.cx-lg { border-radius: 22px; overflow: hidden; background: var(--bg-card); border: 1px solid var(--border-subtle); }
-.cx-lg > header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 18px; background: var(--bg-elevated); }
-.cx-lg-date { display: flex; flex-direction: column; }
-.cx-lg-date strong { font-size: 14px; }
-.cx-lg-date small { font-size: 11px; color: var(--text-muted); }
-.cx-lg-sum { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cx-lg li { display: flex; align-items: center; gap: 14px; padding: 13px 18px; border-top: 1px solid var(--border-subtle); transition: background .15s; }
-.cx-lg li:first-child { border-top: 0; }
-.cx-lg li:hover { background: color-mix(in srgb, var(--bg-elevated) 55%, transparent); }
-.cx-av { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: 12px; font-size: 16px; font-weight: 800; background: color-mix(in srgb, var(--ink-rose) 15%, transparent); color: var(--ink-rose); }
-.cx-lg li.income .cx-av { background: color-mix(in srgb, var(--ink-emerald) 15%, transparent); color: var(--ink-emerald); }
-.cx-li-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cx-li-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cx-li-title strong { font-size: 14px; }
-.cx-li-main small, .cx-li-amt small { font-size: 11px; color: var(--text-muted); }
-.cx-li-amt { display: flex; flex-direction: column; align-items: flex-end; }
-.cx-li-amt b { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.cx-li-tools { display: flex; gap: 4px; }
-.cx-li-tools button { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-secondary); font-size: 13px; }
-.cx-li-tools button:not(:disabled):hover { color: var(--text-primary); border-color: var(--border-default); }
-.cx-li-tools .del { color: var(--ink-rose); }
-.cx-pager { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
-.cx-pager > div { display: flex; gap: 4px; overflow-x: auto; }
-.cx-pager button { min-width: 36px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-secondary); font-size: 13px; font-weight: 700; }
-.cx-pager button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
-
-@media (max-width: 960px) {
-  .cx-summary { grid-template-columns: 1fr 1fr; }
-  .cx-balance { grid-column: 1 / -1; }
-  .cx-grid2 { grid-template-columns: 1fr; }
+/* =====================================================================
+   CASHFLOW — monthly ledger + spending calendar (Quiet Ledger tokens)
+   desktop  >= 1024  overview: calendar & day | due soon & categories
+   tablet   768-1023 overview: calendar full width, side cards in 2 cols
+   mobile   < 768    single column, compact calendar (heat + dots only)
+   ===================================================================== */
+.cf {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: 20px 24px 32px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--text-primary);
 }
-@media (max-width: 640px) {
-  .cx { padding: 16px 12px 88px; }
-  .cx-head h1 { font-size: 26px; }
-  .cx-head-actions { width: 100%; }
-  .cx-lbl { display: none; }
-  .cx-ghost { padding: 0 13px; }
-  .cx-solid { flex: 1; justify-content: center; }
-  .cx-wallets { flex-direction: column; align-items: stretch; }
-  .cx-wallet-tools { justify-content: flex-end; }
-  .cx-summary { grid-template-columns: 1fr; }
-  .cx-balance { min-width: 0; padding: 20px; }
-  .cx-balance-amt { font-size: 30px; }
-  .cx-balance-note { overflow-wrap: anywhere; }
-  .cx-gauge { width: 84px; height: 84px; }
-  .cx-stats { grid-template-columns: 1fr; }
-  .cx-bills, .cx-days { grid-template-columns: 1fr; }
-  .cx-tabs { border-radius: 18px; }
-  .cx-li-tools { flex-direction: column; }
-  .cx-lg li { min-width: 0; gap: 10px; padding: 12px; }
-  .cx-li-amt { min-width: 0; }
+
+.cf *,
+.cf *::before,
+.cf *::after { box-sizing: border-box; }
+
+.cf svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cf h1, .cf h2, .cf h3, .cf p { margin: 0; }
+.cf ul { margin: 0; padding: 0; list-style: none; }
+
+.tone-in { color: var(--ink-emerald); }
+.tone-out { color: var(--ink-rose); }
+.tone-soon { color: var(--ink-amber); }
+.tone-late { color: var(--ink-rose); }
+.tone-normal { color: var(--text-secondary); }
+
+/* --- shared controls --- */
+.cf-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.cf-icon-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.cf-icon-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.cf-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--brand);
+  color: var(--brand-on);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s;
+}
+.cf-primary:hover { background: var(--brand-strong); }
+
+.cf-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cf-ghost:hover { background: var(--bg-hover); }
+.cf-ghost svg { width: 15px; height: 15px; }
+
+.cf-link-btn {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cf-link-btn:hover { text-decoration: underline; }
+
+.cf-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+.cf-seg button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cf-seg button.on { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+
+.cf-muted { color: var(--text-secondary); font-size: 13px; }
+.cf-pad { padding: 4px 18px 18px; }
+
+.cf-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+.cf-card--flush { padding: 0; overflow: hidden; }
+
+.cf-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 14px 8px 18px;
+}
+.cf-card-head--inset { padding: 0 0 12px; }
+.cf-card-head h2 { font-size: 15px; font-weight: 700; }
+
+.cf-alert {
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--ink-rose) 32%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink-rose) 10%, transparent);
+  color: var(--ink-rose);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* --- header --- */
+.cf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cf-head-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.cf-head h1 { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.cf-month { display: flex; align-items: center; gap: 6px; }
+.cf-month-label { min-width: 120px; text-align: center; font-size: 15px; font-weight: 700; }
+
+.cf-head-actions { display: flex; align-items: center; gap: 8px; }
+
+.cf-book {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.cf-book select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 44px;
+  max-width: 220px;
+  padding: 0 34px 0 30px;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.cf-book select:focus-visible { outline: 3px solid var(--brand-ring); outline-offset: 2px; }
+.cf-dot,
+.cf-book-tag i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.cf-book .cf-dot { position: absolute; left: 13px; pointer-events: none; }
+.cf-book-chev { position: absolute; right: 11px; width: 16px !important; height: 16px !important; color: var(--text-muted); pointer-events: none; }
+
+.cf-more { position: relative; }
+.cf-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-lg);
+}
+.cf-menu button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.cf-menu button:hover:not(:disabled) { background: var(--bg-hover); }
+.cf-menu button:disabled { color: var(--text-muted); cursor: not-allowed; }
+
+/* --- summary --- */
+.cf-summary {
+  padding: 18px 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+.cf-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cf-summary-head h2 { margin: 0; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.cf-seg--sm button { min-height: 30px; padding: 0 12px; font-size: 12px; }
+.cf-summary-figs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.cf-summary-figs span { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.cf-summary-figs b {
+  display: block;
+  font-size: clamp(16px, 2.6vw, 26px);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.cf-meter {
+  height: 8px;
+  margin-top: 14px;
+  border-radius: 99px;
+  background: var(--bg-elevated-2);
+  overflow: hidden;
+}
+.cf-meter i { display: block; height: 100%; border-radius: inherit; background: var(--brand); transition: width .4s ease; }
+.cf-meter i.over { background: var(--ink-rose); }
+.cf-summary-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 8px !important;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.cf-summary-note b { color: var(--text-primary); }
+
+/* --- tabs --- */
+.cf-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cf-tabs::-webkit-scrollbar { display: none; }
+.cf-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cf-tabs button:hover { color: var(--text-primary); }
+.cf-tabs button.on { border-bottom-color: var(--brand); color: var(--brand-ink); font-weight: 700; }
+.cf-tabs em {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--bg-elevated-2);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-style: normal;
+  text-align: center;
+}
+.cf-tabs em.is-alert { background: color-mix(in srgb, var(--ink-amber) 18%, transparent); color: var(--ink-amber); }
+
+/* --- overview layout --- */
+.cf-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.cf-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.cf-stack { display: flex; flex-direction: column; gap: 12px; width: min(860px, 100%); margin: 0 auto; }
+
+/* --- calendar --- */
+.cf-cal-week,
+.cf-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.cf-cal-week { margin-bottom: 6px; }
+.cf-cal-week span { color: var(--text-secondary); font-size: 12px; font-weight: 700; text-align: center; }
+
+.cf-cal-cell {
+  --heat: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 76px;
+  padding: 6px 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--heat);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.cf-cal-cell:hover { border-color: var(--border-strong); }
+.cf-cal-cell.future { color: var(--text-secondary); }
+.cf-cal-cell.today .cf-cal-day {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--brand);
+  color: var(--brand-on);
+}
+.cf-cal-cell.selected { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+
+.lv-1 { --heat: color-mix(in srgb, var(--ink-rose) 8%, var(--bg-card)); }
+.lv-2 { --heat: color-mix(in srgb, var(--ink-rose) 18%, var(--bg-card)); }
+.lv-3 { --heat: color-mix(in srgb, var(--ink-rose) 30%, var(--bg-card)); }
+.lv-4 { --heat: color-mix(in srgb, var(--ink-rose) 44%, var(--bg-card)); }
+
+.cf-cal-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.cf-cal-day { font-size: 13px; font-weight: 700; line-height: 22px; }
+.cf-due-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-amber); flex-shrink: 0; }
+.cf-cal-figs { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+.cf-cal-figs span { max-width: 100%; overflow: hidden; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+
+.cf-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.cf-legend-scale,
+.cf-legend-due { display: inline-flex; align-items: center; gap: 4px; }
+.cf-legend-scale i { width: 14px; height: 14px; border-radius: 4px; background: var(--heat); border: 1px solid var(--border-subtle); }
+.cf-legend-due { gap: 6px; }
+
+/* --- rows (day detail, ledger, bills) --- */
+.cf-day-head,
+.cf-lg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 14px 14px 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cf-lg-head { padding: 10px 18px; background: var(--bg-elevated); }
+.cf-day-title h2 { font-size: 15px; font-weight: 700; }
+.cf-day-title p,
+.cf-lg-head > span { color: var(--text-secondary); font-size: 12px; }
+.cf-lg-head h3 { font-size: 13px; font-weight: 700; }
+.cf-day-title b,
+.cf-lg-head b { font-weight: 700; }
+
+.cf-rows > li + li { border-top: 1px solid var(--border-subtle); }
+.cf-rows + .cf-rows { border-top: 1px solid var(--border-subtle); }
+
+.cf-row,
+.cf-bill-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cf-row:hover,
+.cf-bill-main:hover { background: var(--bg-hover); }
+.cf-row:disabled { opacity: .5; cursor: progress; }
+
+.cf-row-text { display: flex; flex-direction: column; min-width: 0; }
+.cf-row-text strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cf-row-text small { overflow: hidden; color: var(--text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cf-row-amt { font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+.cf-book-tag { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; color: var(--text-secondary); font-weight: 600; }
+
+.cf-tx { display: flex; align-items: center; }
+.cf-tx .cf-row { flex: 1; min-width: 0; }
+.cf-del { margin-right: 10px; border-color: transparent; background: transparent; color: var(--text-muted); }
+.cf-del:hover:not(:disabled) { color: var(--ink-rose); }
+.cf-del svg { width: 17px; height: 17px; }
+
+.cf-bill { display: flex; align-items: center; }
+.cf-bill-main { flex: 1; min-width: 0; grid-template-columns: 58px minmax(0, 1fr) auto; }
+.cf-bill-date { font-size: 13px; font-weight: 700; }
+.cf-pay {
+  min-height: 40px;
+  margin-right: 14px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cf-pay:hover:not(:disabled) { border-color: var(--ink-emerald); color: var(--ink-emerald); }
+.cf-pay:disabled { opacity: .6; cursor: progress; }
+
+/* --- categories --- */
+.cf-cats { display: flex; flex-direction: column; gap: 10px; }
+.cf-cats li {
+  display: grid;
+  grid-template-columns: minmax(72px, 110px) minmax(0, 1fr) auto 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.cf-cat-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cf-cat-bar { height: 8px; border-radius: 99px; background: var(--bg-elevated); overflow: hidden; }
+.cf-cat-bar i { display: block; height: 100%; border-radius: inherit; }
+.cf-cats.is-out .cf-cat-bar i { background: color-mix(in srgb, var(--ink-rose) 75%, var(--bg-card)); }
+.cf-cats.is-in .cf-cat-bar i { background: color-mix(in srgb, var(--ink-emerald) 75%, var(--bg-card)); }
+.cf-cats b { font-weight: 700; text-align: right; }
+.cf-cats em { color: var(--text-secondary); font-size: 12px; font-style: normal; text-align: right; }
+
+/* --- ledger / recurring --- */
+.cf-ledger-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.cf-ledger-tools b { color: var(--text-primary); }
+
+.cf-rec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+}
+.cf-rec-head > div span { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.cf-rec-head > div b { font-size: 20px; font-weight: 700; }
+.cf-rec-head .cf-primary { margin-left: auto; }
+
+.cf-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 40px 20px;
+  border: 1px dashed var(--border-default);
+  border-radius: 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+.cf-empty strong { color: var(--text-primary); font-size: 15px; }
+.cf-empty .cf-primary { margin-top: 8px; }
+
+.cf-skel { display: flex; flex-direction: column; gap: 12px; }
+.cf-skel i { height: 120px; border-radius: 16px; background: var(--bg-elevated); animation: cf-pulse 1.1s ease-in-out infinite alternate; }
+@keyframes cf-pulse { to { opacity: .5; } }
+
+/* =====================================================================
+   TABLET 768 – 1023
+   ===================================================================== */
+@media (max-width: 1023px) {
+  .cf { padding: 16px 20px 28px; }
+  .cf-overview { grid-template-columns: minmax(0, 1fr); }
+  .cf-col--side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .cf-cal-cell { min-height: 68px; }
+}
+
+/* =====================================================================
+   MOBILE < 768
+   ===================================================================== */
+@media (max-width: 767px) {
+  .cf { padding: 12px 12px 16px; gap: 12px; }
+  .cf-head { gap: 10px; }
+  .cf-head-main { width: 100%; justify-content: space-between; }
+  .cf-head h1 { font-size: 22px; }
+  .cf-month-label { min-width: 0; font-size: 14px; }
+  .cf-head-actions { width: 100%; }
+  .cf-book { flex: 1; }
+  .cf-book select { width: 100%; max-width: none; font-size: 16px; }
+  .cf-primary span { display: none; }
+  .cf-head-actions .cf-primary { width: 44px; padding: 0; }
+  .cf-rec-head .cf-primary span,
+  .cf-empty .cf-primary span { display: inline; }
+  .cf-rec-head .cf-primary { width: 100%; margin-left: 0; }
+
+  .cf-summary { padding: 14px; }
+  .cf-summary-figs { gap: 8px; }
+  .cf-summary-figs span { font-size: 11px; }
+
+  .cf-tabs button { flex: 1; justify-content: center; padding: 0 8px; }
+
+  .cf-col--side { display: flex; }
+  .cf-card { padding: 14px; }
+  .cf-card--flush { padding: 0; }
+
+  .cf-cal-week,
+  .cf-cal-grid { gap: 4px; }
+  .cf-cal-cell {
+    min-height: 0;
+    aspect-ratio: 1;
+    padding: 4px;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .cf-cal-top { flex-direction: column; gap: 2px; }
+  .cf-cal-figs { display: none; }
+
+  .cf-row, .cf-bill-main { padding: 10px 14px; }
+  .cf-bill-main { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; }
+  .cf-pay { margin-right: 10px; }
+  .cf-day-head, .cf-lg-head { padding-left: 14px; }
+  .cf-cats li { grid-template-columns: minmax(64px, 96px) minmax(0, 1fr) auto; }
+  .cf-cats em { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-meter i { transition: none; }
+  .cf-skel i { animation: none; }
 }
 
 /* ───── modals (teleported → :global) ───── */
@@ -2524,20 +2811,6 @@ const exportToPDF = async () => {
 
 :global(.cxm-note) { margin: 0; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--ink-sky) 10%, transparent); color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
 
-:global(.cxm-rank) { margin: 0; padding: 0; list-style: none; }
-:global(.cxm-rank li) { display: flex; gap: 14px; padding: 14px 22px; border-top: 1px solid var(--border-subtle); }
-:global(.cxm-rank li:first-child) { border-top: 0; }
-:global(.cxm-rank li > div) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-:global(.cxm-rank-no) { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; background: var(--bg-elevated); color: var(--text-muted); font-size: 13px; font-weight: 800; }
-:global(.cxm-rank-no.top) { background: color-mix(in srgb, var(--ac) 20%, transparent); color: var(--ac); }
-:global(.cxm-rank-line) { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
-:global(.cxm-rank-line strong) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:global(.cxm-rank-line b) { color: var(--ac); font-variant-numeric: tabular-nums; }
-:global(.cxm-rank small) { font-size: 11px; color: var(--text-muted); }
-:global(.cxm--in .cx-bar i) { background: linear-gradient(90deg, var(--ink-emerald), color-mix(in srgb, var(--ink-emerald) 60%, var(--ink-sky))); }
-:global(.cxm .cx-bar) { height: 7px; border-radius: 99px; overflow: hidden; background: var(--bg-elevated); }
-:global(.cxm .cx-bar i) { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ink-rose), color-mix(in srgb, var(--ink-rose) 60%, var(--ink-amber))); }
-:global(.cxm--in .cx-bar i) { background: linear-gradient(90deg, var(--ink-emerald), color-mix(in srgb, var(--ink-emerald) 60%, var(--ink-sky))); }
 
 :global(.cxm-sum) { padding: 14px 16px; border-radius: 18px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 12px; }
 :global(.cxm-sum-top) { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
