@@ -93,8 +93,8 @@ export default defineNuxtConfig({
       id: '/',
       start_url: '/',
       scope: '/',
-      theme_color: '#ffffff',
-      background_color: '#ffffff',
+      theme_color: '#2563a8',
+      background_color: '#f4f8fc',
       display: 'standalone',
       icons: [
         {
@@ -110,7 +110,8 @@ export default defineNuxtConfig({
           purpose: 'any'
         },
         {
-          src: 'pwa-512x512.png',
+          // full-bleed artwork inside the maskable safe zone (the "any" icon has rounded corners)
+          src: 'pwa-maskable-512x512.png',
           sizes: '512x512',
           type: 'image/png',
           purpose: 'maskable'

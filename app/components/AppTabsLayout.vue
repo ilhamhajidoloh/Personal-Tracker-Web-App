@@ -17,19 +17,13 @@
           class="flex items-center gap-3 group focus:outline-none select-none transition-transform active:scale-95"
           @click="closeMenus"
         >
-          <div
-            class="w-10 h-10 rounded-2xl flex items-center justify-center font-black text-lg text-white shadow-md relative overflow-hidden transition-all duration-300 group-hover:shadow-lg group-hover:scale-105"
-            style="background: linear-gradient(135deg, var(--brand), var(--brand-2));"
-          >
-            <span>M</span>
-            <div class="absolute inset-0 bg-white/15 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-          </div>
+          <AppLogo :size="40" class="shadow-md transition-all duration-300 group-hover:shadow-lg group-hover:scale-105" />
           <div class="flex flex-col">
             <span class="font-extrabold text-base sm:text-lg tracking-tight leading-none" style="color: var(--text-primary);">
-              MyLife
+              My<span style="color: var(--brand-ink);">Life</span>
             </span>
             <span class="text-[11px] font-medium tracking-wide mt-1 leading-none hidden sm:inline-block" style="color: var(--text-muted);">
-              Personal Life Tracker
+              เรียน · เงิน · งาน · ชีวิต
             </span>
           </div>
         </NuxtLink>
@@ -381,13 +375,7 @@
             "
           >
             <!-- Brand Badge -->
-            <div
-              class="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black text-white shadow-xl mb-6 relative overflow-hidden"
-              style="background: linear-gradient(135deg, var(--brand), var(--brand-2));"
-            >
-              <span>M</span>
-              <div class="absolute inset-0 bg-white/20 animate-pulse"></div>
-            </div>
+            <AppLogo :size="64" class="shadow-xl mb-6 animate-pulse" />
 
             <!-- Modern Spinner -->
             <div class="relative w-12 h-12 mb-5">

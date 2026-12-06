@@ -58,16 +58,7 @@ onUnmounted(() => {
       >
         <div class="flex items-start gap-3.5">
           <!-- App Logo Icon -->
-          <div
-            class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md relative overflow-hidden"
-            style="
-              background: linear-gradient(135deg, var(--brand), var(--brand-2));
-              color: var(--brand-on);
-            "
-          >
-            <span class="text-xl font-extrabold tracking-tight select-none">M</span>
-            <div class="absolute inset-0 bg-white/10 opacity-50 pointer-events-none"></div>
-          </div>
+          <AppLogo :size="48" class="shadow-md" />
 
           <!-- Content -->
           <div class="flex-1 min-w-0 pt-0.5">

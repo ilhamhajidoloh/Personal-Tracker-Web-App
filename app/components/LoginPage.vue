@@ -90,15 +90,10 @@
 
         <!-- Brand Top -->
         <div class="relative z-10 flex items-center gap-3">
-          <div
-            class="w-11 h-11 rounded-2xl flex items-center justify-center font-black text-xl text-white shadow-md select-none"
-            style="background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: var(--brand-on);"
-          >
-            M
-          </div>
+          <AppLogo :size="44" class="shadow-md" />
           <div>
             <h1 class="text-xl font-extrabold tracking-tight leading-none" style="color: var(--text-primary);">
-              MyLife
+              My<span style="color: var(--brand-ink);">Life</span>
             </h1>
             <p class="text-xs font-semibold mt-1 leading-none" style="color: var(--brand-ink);">
               All-in-one Life Organizer
@@ -177,15 +172,10 @@
         <div class="w-full max-w-md my-auto">
           <!-- Mobile Brand Heading (Hidden on Desktop) -->
           <div class="lg:hidden flex items-center justify-center gap-3 mb-6">
-            <div
-              class="w-10 h-10 rounded-2xl flex items-center justify-center font-black text-lg shadow-sm"
-              style="background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: var(--brand-on);"
-            >
-              M
-            </div>
+            <AppLogo :size="40" class="shadow-sm" />
             <div>
               <h1 class="text-xl font-extrabold tracking-tight leading-none" style="color: var(--text-primary);">
-                MyLife
+                My<span style="color: var(--brand-ink);">Life</span>
               </h1>
               <p class="text-[11px] font-medium mt-1 leading-none" style="color: var(--text-muted);">
                 Personal tracker
