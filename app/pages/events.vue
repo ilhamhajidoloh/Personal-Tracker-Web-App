@@ -1,30 +1,34 @@
 <template>
   <AppTabsLayout>
     <main class="ev">
-      <!-- Hero -->
-      <header class="ev-hero">
-        <div class="ev-hero__glow" aria-hidden="true"></div>
-        <div class="ev-hero__text">
-          <span class="ev-chip ev-chip--glass">✦ Planner</span>
+      <!-- Header -->
+      <header class="ev-head">
+        <div class="ev-head__text">
           <h1>กิจกรรมของฉัน</h1>
-          <p>วางแผน ติดตาม และจัดการทุกนัดหมายจากพื้นที่เดียว</p>
+          <p>{{ headSummary }}</p>
         </div>
-        <div class="ev-hero__actions">
+        <div class="ev-head__actions">
           <input ref="icsFileInput" type="file" accept=".ics,text/calendar" class="hidden" @change="importIcsFile">
-          <button type="button" class="ev-btn ev-btn--glass" :disabled="isImporting" @click="icsFileInput?.click()">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" /></svg>
-            {{ isImporting ? 'กำลังนำเข้า…' : 'นำเข้า' }}
-          </button>
-          <button type="button" class="ev-btn ev-btn--glass" :disabled="isExporting || !events.length" @click="exportIcsFile">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4l4 4M5 21h14" /></svg>
-            {{ isExporting ? 'กำลังส่งออก…' : '.ics' }}
-          </button>
-          <button type="button" class="ev-btn ev-btn--glass" :disabled="isExportingPdf || !events.length" @click="exportPdfFile">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5" /></svg>
-            {{ isExportingPdf ? 'กำลังสร้าง…' : 'PDF' }}
-          </button>
+          <div class="ev-menu">
+            <button type="button" class="ev-btn ev-btn--ghost" aria-haspopup="menu" :aria-expanded="isToolsMenuOpen" @click="isToolsMenuOpen = !isToolsMenuOpen">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
+              นำเข้า / ส่งออก
+            </button>
+            <div v-if="isToolsMenuOpen" class="ev-menu__backdrop" @click="isToolsMenuOpen = false"></div>
+            <div v-if="isToolsMenuOpen" class="ev-menu__list" role="menu">
+              <button type="button" role="menuitem" :disabled="isImporting" @click="openIcsPicker">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>{{ isImporting ? 'กำลังนำเข้า…' : 'นำเข้าไฟล์ .ics' }}
+              </button>
+              <button type="button" role="menuitem" :disabled="isExporting || !events.length" @click="runExportIcs">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4l4 4M5 21h14"/></svg>{{ isExporting ? 'กำลังส่งออก…' : 'ส่งออกเป็น .ics' }}
+              </button>
+              <button type="button" role="menuitem" :disabled="isExportingPdf || !events.length" @click="runExportPdf">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5"/></svg>{{ isExportingPdf ? 'กำลังสร้าง…' : 'ส่งออกเป็น PDF' }}
+              </button>
+            </div>
+          </div>
           <button type="button" class="ev-btn ev-btn--primary" @click="isEntryModalOpen = true">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             เพิ่มกิจกรรม
           </button>
         </div>
@@ -32,38 +36,25 @@
 
 
       <div v-if="errorMessage" class="ev-alert" role="alert">
-        <span>⚠</span>{{ errorMessage }}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>{{ errorMessage }}
       </div>
 
-      <!-- Stats -->
-      <section class="ev-stats" aria-label="สรุปกิจกรรม">
-        <div class="ev-stat ev-stat--all"><i>◎</i><div><span>ทั้งหมด</span><strong>{{ events.length }}</strong></div></div>
-        <div class="ev-stat ev-stat--live"><i>●</i><div><span>กำลังดำเนินอยู่</span><strong>{{ ongoingEventsCount }}</strong></div></div>
-        <div class="ev-stat ev-stat--next"><i>➜</i><div><span>กำลังจะมาถึง</span><strong>{{ upcomingEventsCount }}</strong></div></div>
-        <div class="ev-stat ev-stat--done"><i>✓</i><div><span>สิ้นสุดแล้ว</span><strong>{{ pastEventsCount }}</strong></div></div>
-      </section>
-
-      <!-- Live now -->
+      <!-- Happening now: a slim strip, the list below handles everything else -->
       <section v-if="ongoingEvents.length" class="ev-now" aria-label="กิจกรรมที่กำลังดำเนินอยู่">
-        <div class="ev-now__head">
-          <span class="ev-now__badge"><i></i>Happening now</span>
-          <span class="ev-now__count">{{ ongoingEvents.length }} กิจกรรมกำลังดำเนินอยู่</span>
-        </div>
-        <div class="ev-now__grid">
-          <article v-for="item in ongoingEvents" :key="item.id" class="ev-now-card">
-            <div class="ev-now-card__top">
-              <span class="ev-chip ev-chip--live">{{ getEventTypeName(item.event_type) }}</span>
-              <div class="ev-now-card__timer">
-                <small>เหลือเวลา</small>
-                <strong>{{ getOngoingEventDetails(item).countdownText }}</strong>
-              </div>
+        <span class="ev-now__badge"><i></i>กำลังดำเนินอยู่</span>
+        <ul class="ev-now__list">
+          <li v-for="item in ongoingEvents" :key="item.id">
+            <div class="ev-now__main">
+              <strong>{{ item.title }}</strong>
+              <small>{{ displayEventDateTime(item) }}</small>
             </div>
-            <h2>{{ item.title }}</h2>
-            <p>{{ displayEventDateTime(item) }}</p>
-            <div class="ev-bar" aria-label="ความคืบหน้า"><i :style="{ width: getOngoingEventDetails(item).progress + '%' }"></i></div>
-            <small class="ev-now-card__pct">เวลาคงเหลือ {{ getOngoingEventDetails(item).progress }}%</small>
-          </article>
-        </div>
+            <div class="ev-now__timer">
+              <small>เหลือเวลา</small>
+              <b>{{ getOngoingEventDetails(item).countdownText }}</b>
+            </div>
+            <div class="ev-bar" aria-hidden="true"><i :style="{ width: getOngoingEventDetails(item).progress + '%' }"></i></div>
+          </li>
+        </ul>
       </section>
 
 
@@ -72,7 +63,7 @@
         <div class="ev-bar-tools">
           <div class="ev-seg" role="tablist" aria-label="ตัวกรองกิจกรรม">
             <button v-for="tab in subTabs" :key="tab.value" type="button" role="tab" :aria-selected="activeSubTab === tab.value" :class="{ 'is-active': activeSubTab === tab.value }" @click="activeSubTab = tab.value">
-              {{ tab.label }}<b>{{ tab.count }}</b>
+              {{ tab.shortLabel }}<b>{{ tab.count }}</b>
             </button>
           </div>
           <div class="ev-tools">
@@ -87,14 +78,14 @@
               <button type="button" :class="{ 'is-active': viewMode === 'list' }" @click="viewMode = 'list'">รายการ</button>
               <button type="button" :class="{ 'is-active': viewMode === 'calendar' }" @click="viewMode = 'calendar'">ปฏิทิน</button>
             </div>
-            <button type="button" class="ev-round" :disabled="isLoading" title="รีเฟรช" aria-label="รีเฟรช" @click="loadEvents">↻</button>
+            <button type="button" class="ev-round" :disabled="isLoading" title="รีเฟรช" aria-label="รีเฟรช" @click="loadEvents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
           </div>
         </div>
 
         <div v-if="isLoading" class="ev-skeleton"><span></span><span></span><span></span></div>
 
         <div v-else-if="!filteredEvents.length && viewMode === 'list'" class="ev-empty">
-          <div class="ev-empty__art">◌</div>
+          <div class="ev-empty__art"><svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div>
           <h2>{{ searchQuery ? 'ไม่พบกิจกรรมที่ค้นหา' : 'ยังไม่มีรายการในมุมมองนี้' }}</h2>
           <p>{{ searchQuery ? 'ลองเปลี่ยนคำค้นหา หรือเลือกตัวกรองอื่น' : 'เริ่มบันทึกนัดหมายหรือกิจกรรมแรกของคุณ' }}</p>
           <button v-if="!searchQuery" type="button" class="ev-btn ev-btn--primary" @click="isEntryModalOpen = true">+ เพิ่มกิจกรรม</button>
@@ -103,12 +94,12 @@
         <!-- Calendar -->
         <section v-else-if="viewMode === 'calendar'" class="ev-cal" :class="`ev-cal--${calendarLayout}`">
           <header class="ev-cal__head">
-            <button type="button" class="ev-round" :aria-label="`ก่อนหน้า${calendarLayoutLabel}`" @click="moveCalendarMonth(-1)">‹</button>
+            <button type="button" class="ev-round" :aria-label="`ก่อนหน้า${calendarLayoutLabel}`" @click="moveCalendarMonth(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
             <div class="ev-cal__title">
               <h2>{{ calendarMonthLabel }}</h2>
               <div><span>{{ calendarLayoutLabel }}</span><button type="button" @click="goToCurrentMonth">วันนี้</button></div>
             </div>
-            <button type="button" class="ev-round" :aria-label="`ถัดไป${calendarLayoutLabel}`" @click="moveCalendarMonth(1)">›</button>
+            <button type="button" class="ev-round" :aria-label="`ถัดไป${calendarLayoutLabel}`" @click="moveCalendarMonth(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
           </header>
           <div v-if="calendarLayout !== 'day'" class="ev-cal__weekdays"><span v-for="day in calendarVisibleWeekdays" :key="day">{{ day }}</span></div>
           <div class="ev-cal__grid">
@@ -123,40 +114,40 @@
           </div>
         </section>
 
-        <!-- List -->
+        <!-- Agenda: grouped by day -->
         <div v-else class="ev-list">
-          <article v-for="item in paginatedEvents" :key="item.id" class="ev-card" :class="`ev-card--${getEventStatusMeta(item).status}`">
-            <div class="ev-card__date">
-              <span>{{ getMonthShort(getTimelineDate(item)) }}</span>
-              <strong>{{ getDay(getTimelineDate(item)) }}</strong>
-            </div>
-            <div class="ev-card__body">
-              <div class="ev-card__tags">
-                <span class="ev-tag ev-tag--status" :style="getEventStatusBadgeStyle(item)">{{ getEventStatusText(item) }}</span>
-                <span class="ev-tag" :class="getEventBadgeClass(item.event_type)">{{ getEventTypeName(item.event_type) }}</span>
-                <span v-if="item.google_event_id" class="ev-tag ev-tag--google">Google Calendar</span>
-              </div>
-              <h2>{{ item.title }}</h2>
-              <p class="ev-card__time">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-                {{ formatDate(getTimelineDate(item)) }} · {{ displayEventDateTime(item) }}
-              </p>
-              <p v-if="item.description" class="ev-card__desc">{{ item.description }}</p>
-              <div v-if="getEventStatusMeta(item).status === 'ongoing'" class="ev-prog">
-                <div><span>กำลังดำเนินอยู่ · เหลือ {{ getOngoingEventDetails(item).countdownText }}</span><em>{{ getOngoingEventDetails(item).progress }}%</em></div>
-                <div class="ev-bar"><i :style="{ width: getOngoingEventDetails(item).progress + '%' }"></i></div>
-              </div>
-              <div v-else-if="item.id === nextUpcomingEvent?.id" class="ev-prog ev-prog--next">
-                <div><span>เริ่มในอีก {{ getUpcomingEventDetails(item).countdownText }}</span><em>{{ getUpcomingEventDetails(item).progress }}%</em></div>
-                <div class="ev-bar"><i :style="{ width: getUpcomingEventDetails(item).progress + '%' }"></i></div>
-              </div>
-            </div>
-            <div class="ev-card__actions">
-              <button type="button" :disabled="isSyncingId === item.id || isDeletingId === item.id" title="ซิงค์ Google Calendar" @click="syncSingleEvent(item.id)">{{ isSyncingId === item.id ? '…' : 'Sync' }}</button>
-              <button type="button" title="แก้ไข" @click="openEditModal(item)">แก้ไข</button>
-              <button type="button" class="is-danger" :disabled="isDeletingId === item.id || isSyncingId === item.id" title="ลบ" @click="deleteEvent(item.id)">{{ isDeletingId === item.id ? '…' : 'ลบ' }}</button>
-            </div>
-          </article>
+          <section v-for="group in groupedEvents" :key="group.key" class="ev-day">
+            <header class="ev-day__head" :class="{ 'is-today': group.isToday }">
+              <strong>{{ group.title }}</strong>
+              <span>{{ group.subtitle }}</span>
+            </header>
+            <ul class="ev-day__rows">
+              <li v-for="item in group.items" :key="item.id" class="ev-row" :class="`ev-row--${getEventStatusMeta(item).status}`">
+                <div class="ev-row__time">
+                  <b>{{ rowStartLabel(item) }}</b>
+                  <small v-if="rowEndLabel(item)">{{ rowEndLabel(item) }}</small>
+                </div>
+                <div class="ev-row__body">
+                  <div class="ev-row__title">
+                    <h2>{{ item.title }}</h2>
+                    <span v-if="getEventStatusMeta(item).status === 'ongoing'" class="ev-live"><i></i>กำลังดำเนินอยู่</span>
+                    <span v-if="item.google_event_id" class="ev-google">Google</span>
+                  </div>
+                  <p v-if="item.description" class="ev-row__desc">{{ item.description }}</p>
+                  <p v-if="rowHint(item)" class="ev-row__hint">{{ rowHint(item) }}</p>
+                </div>
+                <div class="ev-row__actions">
+                  <button type="button" :disabled="isSyncingId === item.id || isDeletingId === item.id" title="ซิงค์ Google Calendar" aria-label="ซิงค์ Google Calendar" @click="syncSingleEvent(item.id)">
+                    <span v-if="isSyncingId === item.id">…</span><svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></svg>
+                  </button>
+                  <button type="button" title="แก้ไข" aria-label="แก้ไข" @click="openEditModal(item)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+                  <button type="button" class="is-danger" :disabled="isDeletingId === item.id || isSyncingId === item.id" title="ลบ" aria-label="ลบ" @click="deleteEvent(item.id)">
+                    <span v-if="isDeletingId === item.id">…</span><svg v-else viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </section>
         </div>
 
         <footer v-if="viewMode === 'list' && totalPages > 1" class="ev-pager">
@@ -178,10 +169,9 @@
           <form class="ev-sheet" @submit.prevent="submitEvent">
             <header class="ev-sheet__head">
               <div>
-                <span class="ev-chip">{{ isEditing ? '✎ Edit' : '✦ New' }}</span>
                 <h2>{{ isEditing ? 'แก้ไขกิจกรรม' : 'สร้างกิจกรรมใหม่' }}</h2>
               </div>
-              <button type="button" class="ev-round" aria-label="ปิด" @click="() => { isEntryModalOpen = false; resetForm() }">×</button>
+              <button type="button" class="ev-round" aria-label="ปิด" @click="() => { isEntryModalOpen = false; resetForm() }"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </header>
             <div class="ev-sheet__body">
               <label class="ev-field"><span>ชื่อกิจกรรม</span><input v-model="form.title" type="text" maxlength="100" required placeholder="เช่น ประชุมทีม"></label>
@@ -189,7 +179,7 @@
                 <legend>รูปแบบเวลา</legend>
                 <div class="ev-types">
                   <label v-for="opt in eventTypeOptions" :key="opt.value" :class="{ 'is-selected': form.eventType === opt.value }">
-                    <input v-model="form.eventType" type="radio" :value="opt.value"><i>{{ opt.icon }}</i><span>{{ opt.label }}</span>
+                    <input v-model="form.eventType" type="radio" :value="opt.value"><i><svg viewBox="0 0 24 24" aria-hidden="true" v-html="opt.svg"></svg></i><span>{{ opt.label }}</span>
                   </label>
                 </div>
               </fieldset>
@@ -382,9 +372,9 @@ const toEventRow = (a: BackendActivity): EventRow => {
 }
 
 const eventTypeOptions = [
-  { value: 'same_day_time' as EventTypeType, label: 'วันเดียวมีเวลา', icon: '🕐' },
-  { value: 'same_day_all_day' as EventTypeType, label: 'ตลอดวัน', icon: '☀️' },
-  { value: 'multi_day' as EventTypeType, label: 'ข้ามวัน', icon: '📅' },
+  { value: 'same_day_time' as EventTypeType, label: 'วันเดียวมีเวลา', svg: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+  { value: 'same_day_all_day' as EventTypeType, label: 'ตลอดวัน', svg: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' },
+  { value: 'multi_day' as EventTypeType, label: 'ข้ามวัน', svg: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>' },
 ]
 
 const reminderOptions = [
@@ -476,14 +466,14 @@ const subTabs = computed(() => [
   {
     value: 'upcoming' as EventSubTab,
     label: 'กิจกรรมที่ยังไม่ถึง',
-    shortLabel: 'ยังไม่ถึง',
+    shortLabel: 'ที่จะมาถึง',
     icon: '📅',
     count: activeEventsCount.value,
   },
   {
     value: 'past' as EventSubTab,
     label: 'กิจกรรมที่สิ้นสุดแล้ว',
-    shortLabel: 'สิ้นสุดแล้ว',
+    shortLabel: 'ผ่านมาแล้ว',
     icon: '🏁',
     count: pastEventsCount.value,
   },
@@ -1169,6 +1159,88 @@ const syncSingleEvent = async (id: string) => {
   }
 }
 
+// ===== Header summary + tools menu =====
+const isToolsMenuOpen = ref(false)
+
+const headSummary = computed(() => {
+  if (!events.value.length) return 'วางแผนและติดตามนัดหมายของคุณ'
+  const parts: string[] = []
+  if (ongoingEventsCount.value) parts.push(`${ongoingEventsCount.value} กำลังดำเนินอยู่`)
+  parts.push(`${upcomingEventsCount.value} กำลังจะมาถึง`)
+  parts.push(`${events.value.length} ทั้งหมด`)
+  return parts.join(' · ')
+})
+
+const openIcsPicker = () => {
+  isToolsMenuOpen.value = false
+  icsFileInput.value?.click()
+}
+const runExportIcs = () => {
+  isToolsMenuOpen.value = false
+  exportIcsFile()
+}
+const runExportPdf = () => {
+  isToolsMenuOpen.value = false
+  exportPdfFile()
+}
+
+// ===== Agenda grouped by day =====
+const todayKey = computed(() => toCalendarDateKey(currentTime.value))
+
+const dayHeading = (key: string) => {
+  const date = new Date(`${key}T00:00:00`)
+  const diffDays = Math.round((date.getTime() - new Date(`${todayKey.value}T00:00:00`).getTime()) / 86_400_000)
+  const relative = diffDays === 0 ? 'วันนี้' : diffDays === 1 ? 'พรุ่งนี้' : diffDays === -1 ? 'เมื่อวาน' : ''
+  const weekday = date.toLocaleDateString('th-TH', { weekday: 'long' })
+  const dateLabel = date.toLocaleDateString('th-TH', {
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() !== currentTime.value.getFullYear() ? { year: 'numeric' as const } : {}),
+  })
+  return relative
+    ? { title: relative, subtitle: `${weekday} ${dateLabel}` }
+    : { title: weekday, subtitle: dateLabel }
+}
+
+// Ongoing events sit under "today" so a multi-day event started last week doesn't land under an old date.
+const groupedEvents = computed(() => {
+  const groups: { key: string; title: string; subtitle: string; isToday: boolean; items: EventRow[] }[] = []
+  for (const item of paginatedEvents.value) {
+    const key = getEventStatusMeta(item).status === 'ongoing' ? todayKey.value : getTimelineDate(item)
+    const last = groups[groups.length - 1]
+    if (last && last.key === key) {
+      last.items.push(item)
+    } else {
+      groups.push({ key, ...dayHeading(key), isToday: key === todayKey.value, items: [item] })
+    }
+  }
+  return groups
+})
+
+const shortDate = (dateString: string) => new Date(dateString).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })
+
+const rowStartLabel = (item: EventRow) =>
+  item.event_type === 'same_day_all_day' || !item.start_time ? 'ทั้งวัน' : item.start_time.slice(0, 5)
+
+const rowEndLabel = (item: EventRow) => {
+  if (item.event_type === 'same_day_time') return item.end_time ? item.end_time.slice(0, 5) : ''
+  if (item.event_type === 'multi_day' && item.end_date) return `ถึง ${shortDate(item.end_date)}`
+  return ''
+}
+
+// One quiet line under the title: multi-day range, countdown for the next event, reminder.
+const rowHint = (item: EventRow) => {
+  const parts: string[] = []
+  if (item.event_type === 'multi_day' && item.end_date) {
+    parts.push(`${formatDate(item.start_date)} – ${formatDate(item.end_date)}`)
+  }
+  if (item.id === nextUpcomingEvent.value?.id) parts.push(`เริ่มในอีก ${getNextEventCountdown(item)}`)
+  if (item.reminder_minutes && getEventStatusMeta(item).status !== 'past') {
+    parts.push(`แจ้งเตือนก่อน ${getReminderLabel(item.reminder_minutes)}`)
+  }
+  return parts.join(' · ')
+}
+
 let clockTimer: ReturnType<typeof setInterval> | null = null
 const updateViewportWidth = () => {
   viewportWidth.value = window.innerWidth
@@ -1190,81 +1262,64 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.ev { --r: 1.1rem; max-width: 1200px; min-width: 0; margin: 0 auto; padding: 1.25rem 1.25rem 4rem; color: var(--text-primary); overflow-x: clip; display: grid; gap: 1.1rem; }
+.ev { --r: 1.1rem; width: 100%; max-width: 1120px; min-width: 0; margin: 0 auto; box-sizing: border-box; padding: 1.25rem 1.25rem 4rem; color: var(--text-primary); overflow-x: clip; display: grid; gap: 1.1rem; }
 .ev svg { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ev button, .ev-modal button { font: inherit; cursor: pointer; transition: transform .15s ease, background .15s ease, box-shadow .15s ease, opacity .15s ease; }
 .ev button:disabled, .ev-modal button:disabled { cursor: not-allowed; opacity: .5; }
 
-/* chips / buttons */
-.ev-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .28rem .65rem; border-radius: 99px; font-size: .68rem; font-weight: 800; letter-spacing: .04em; color: var(--brand-ink); background: color-mix(in srgb, var(--brand) 14%, transparent); }
-.ev-chip--glass { color: #fff; background: rgba(255,255,255,.18); backdrop-filter: blur(8px); }
-.ev-chip--live { color: var(--event-status-ongoing-ink); background: var(--event-status-ongoing-soft); }
-.ev-btn { display: inline-flex; align-items: center; gap: .45rem; padding: .62rem 1rem; border: 0; border-radius: 99px; font-size: .8rem; font-weight: 700; }
+/* buttons */
+.ev-btn { display: inline-flex; align-items: center; gap: .5rem; padding: .7rem 1.15rem; border: 1px solid transparent; border-radius: .85rem; font-size: .92rem; font-weight: 700; }
 .ev-btn:not(:disabled):hover { transform: translateY(-1px); }
-.ev-btn--primary { color: #fff; background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 55%, #a855f7)); box-shadow: 0 8px 22px -8px var(--brand); }
-.ev-btn--glass { color: #fff; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(10px); }
-.ev-btn--glass:not(:disabled):hover { background: rgba(255,255,255,.26); }
-.ev-btn--ghost { color: var(--text-secondary); background: var(--bg-elevated); }
+.ev-btn--primary { color: var(--brand-on, #fff); background: var(--brand); }
+.ev-btn--ghost { color: var(--text-secondary); background: var(--bg-card); border-color: var(--border-default); }
 .ev-round { display: grid; place-items: center; flex: 0 0 2.4rem; width: 2.4rem; height: 2.4rem; border: 1px solid var(--border-subtle); border-radius: 50%; color: var(--text-primary); background: var(--bg-elevated); font-size: 1.15rem; }
 .ev-round:not(:disabled):hover { background: var(--bg-elevated-2); transform: rotate(0) scale(1.06); }
 
-/* hero */
-.ev-hero { position: relative; overflow: hidden; display: flex; justify-content: space-between; gap: 1.5rem; align-items: flex-end; flex-wrap: wrap; padding: 2rem; border-radius: 1.6rem; color: #fff; background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #db2777 100%); box-shadow: 0 24px 50px -24px rgba(124,58,237,.6); }
-.ev-hero__glow { position: absolute; inset: -40% -10% auto auto; width: 26rem; height: 26rem; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.35), transparent 65%); pointer-events: none; }
-.ev-hero__text { position: relative; }
-.ev-hero h1 { margin: .7rem 0 .3rem; font-size: clamp(1.9rem, 4vw, 3rem); font-weight: 800; letter-spacing: -.04em; line-height: 1.05; }
-.ev-hero p { margin: 0; opacity: .85; font-size: .92rem; }
-.ev-hero__actions { position: relative; display: flex; flex-wrap: wrap; gap: .5rem; }
-.ev-hero .ev-btn--primary { color: #4f46e5; background: #fff; box-shadow: 0 8px 24px -8px rgba(0,0,0,.4); }
+/* header */
+.ev-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.ev-head h1 { margin: 0; font-size: clamp(1.9rem, 4vw, 2.6rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.ev-head p { margin: .4rem 0 0; font-size: 1rem; color: var(--text-secondary); }
+.ev-head__actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.ev-menu { position: relative; }
+.ev-menu__backdrop { position: fixed; inset: 0; z-index: 30; }
+.ev-menu__list { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 31; display: grid; min-width: 13rem; padding: .35rem; border-radius: .9rem; background: var(--bg-card); border: 1px solid var(--border-default); box-shadow: 0 18px 40px -18px rgba(0,0,0,.4); }
+.ev-menu__list button { display: flex; align-items: center; gap: .6rem; padding: .6rem .75rem; border: 0; border-radius: .6rem; color: var(--text-primary); background: transparent; font-size: .82rem; font-weight: 600; text-align: left; }
+.ev-menu__list button:not(:disabled):hover { background: var(--bg-elevated); }
 
 .ev-alert { display: flex; gap: .6rem; align-items: center; padding: .85rem 1.1rem; border-radius: var(--r); color: var(--ink-amber); background: var(--event-status-soon-soft); border: 1px solid var(--event-status-soon-border); font-size: .85rem; }
 
-/* stats */
-.ev-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
-.ev-stat { display: flex; align-items: center; gap: .85rem; padding: 1rem 1.1rem; border-radius: var(--r); background: var(--bg-card); border: 1px solid var(--border-subtle); }
-.ev-stat i { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: .85rem; font-style: normal; font-size: 1rem; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
-.ev-stat span { display: block; font-size: .7rem; color: var(--text-muted); }
-.ev-stat strong { display: block; font-size: 1.6rem; line-height: 1.1; letter-spacing: -.03em; }
-.ev-stat--all { --c: var(--brand); }
-.ev-stat--live { --c: var(--event-status-ongoing-ink); }
-.ev-stat--next { --c: var(--ink-sky, #0ea5e9); }
-.ev-stat--done { --c: var(--text-muted); }
-
-/* now */
-.ev-now { padding: 1.1rem; border-radius: 1.3rem; border: 1px solid var(--event-status-ongoing-border); background: linear-gradient(160deg, var(--event-status-ongoing-soft), transparent 70%); }
-.ev-now__head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .85rem; flex-wrap: wrap; }
-.ev-now__badge { display: inline-flex; align-items: center; gap: .5rem; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--event-status-ongoing-ink); }
-.ev-now__badge i { width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; animation: ev-pulse 1.6s infinite; }
-.ev-now__count { font-size: .75rem; color: var(--text-muted); }
-@keyframes ev-pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 70%, 100% { box-shadow: 0 0 0 .6rem transparent; } }
-.ev-now__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: .8rem; }
-.ev-now-card { padding: 1rem 1.1rem; border-radius: 1rem; background: var(--bg-card); border: 1px solid var(--event-status-ongoing-border); box-shadow: 0 10px 30px -18px var(--event-status-ongoing-ink); }
-.ev-now-card__top { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
-.ev-now-card__timer { text-align: right; }
-.ev-now-card__timer small { display: block; font-size: .64rem; color: var(--text-muted); }
-.ev-now-card__timer strong { font: 800 1rem ui-monospace, monospace; color: var(--event-status-ongoing-ink); }
-.ev-now-card h2 { margin: .7rem 0 .2rem; font-size: 1.05rem; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.ev-now-card p { margin: 0 0 .8rem; font-size: .76rem; color: var(--text-muted); }
-.ev-now-card__pct { display: block; margin-top: .4rem; text-align: right; font-size: .64rem; font-weight: 700; color: var(--event-status-ongoing-ink); }
-.ev-bar { height: .38rem; border-radius: 99px; background: var(--bg-elevated-2); overflow: hidden; }
-.ev-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--event-status-ongoing-ink), color-mix(in srgb, var(--event-status-ongoing-ink) 50%, #fff)); transition: width 1s linear; }
+/* happening now (slim strip) */
+.ev-now { display: grid; gap: .8rem; padding: 1.1rem 1.4rem; border-radius: 1rem; border: 1px solid var(--event-status-ongoing-border); background: var(--event-status-ongoing-soft); }
+.ev-now__badge { display: inline-flex; align-items: center; gap: .5rem; font-size: .85rem; font-weight: 800; color: var(--event-status-ongoing-ink); }
+.ev-now__badge i, .ev-live i { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; animation: ev-pulse 1.6s infinite; }
+@keyframes ev-pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 70%, 100% { box-shadow: 0 0 0 .5rem transparent; } }
+@media (prefers-reduced-motion: reduce) { .ev-now__badge i, .ev-live i { animation: none; } }
+.ev-now__list { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
+.ev-now__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem 1rem; align-items: center; }
+.ev-now__main strong { display: block; font-size: 1.15rem; overflow-wrap: anywhere; }
+.ev-now__main small, .ev-now__timer small { display: block; font-size: .85rem; color: var(--text-muted); }
+.ev-now__timer { text-align: right; }
+.ev-now__timer b { font: 800 1.2rem ui-monospace, monospace; color: var(--event-status-ongoing-ink); }
+.ev-now__list .ev-bar { grid-column: 1 / -1; }
+.ev-bar { height: .32rem; border-radius: 99px; background: color-mix(in srgb, var(--event-status-ongoing-ink) 16%, transparent); overflow: hidden; }
+.ev-bar i { display: block; height: 100%; border-radius: inherit; background: var(--event-status-ongoing-ink); transition: width 1s linear; }
 
 /* panel */
-.ev-panel { min-width: 0; overflow: hidden; border-radius: 1.4rem; background: var(--bg-card); border: 1px solid var(--border-subtle); box-shadow: 0 20px 40px -30px rgba(0,0,0,.35); }
-.ev-bar-tools { display: flex; flex-direction: column; gap: .75rem; padding: 1rem; border-bottom: 1px solid var(--border-subtle); }
+.ev-panel { min-width: 0; overflow: hidden; border-radius: 1.4rem; background: var(--bg-card); border: 1px solid var(--border-subtle); }
+.ev-bar-tools { display: flex; flex-direction: column; gap: .85rem; padding: 1.15rem 1.4rem; border-bottom: 1px solid var(--border-subtle); }
 .ev-seg { display: flex; gap: .25rem; padding: .25rem; width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: 99px; background: var(--bg-elevated); }
 .ev-seg::-webkit-scrollbar { display: none; }
-.ev-seg button { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; padding: .5rem .9rem; border: 0; border-radius: 99px; color: var(--text-muted); background: transparent; font-size: .78rem; font-weight: 700; }
-.ev-seg button b { padding: .05rem .45rem; border-radius: 99px; font-size: .68rem; background: var(--bg-elevated-2); }
+.ev-seg button { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; padding: .6rem 1.1rem; border: 0; border-radius: 99px; color: var(--text-muted); background: transparent; font-size: .9rem; font-weight: 700; }
+.ev-seg button b { padding: .05rem .5rem; border-radius: 99px; font-size: .78rem; background: var(--bg-elevated-2); }
 .ev-seg button.is-active { color: var(--text-primary); background: var(--bg-card); box-shadow: 0 2px 8px rgba(0,0,0,.14); }
 .ev-seg button.is-active b { color: #fff; background: var(--brand); }
 .ev-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .ev-search { flex: 1 1 14rem; display: flex; align-items: center; gap: .5rem; padding: 0 .9rem; border-radius: 99px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--text-muted); }
 .ev-search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
-.ev-search input { flex: 1; min-width: 0; padding: .65rem 0; border: 0; outline: none; background: transparent; color: var(--text-primary); font-size: .82rem; }
-.ev-select { height: 2.4rem; padding: 0 .8rem; border-radius: 99px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); font-size: .76rem; outline: none; }
+.ev-search input { flex: 1; min-width: 0; padding: .75rem 0; border: 0; outline: none; background: transparent; color: var(--text-primary); font-size: .92rem; }
+.ev-select { height: 2.7rem; padding: 0 .9rem; border-radius: 99px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); font-size: .86rem; outline: none; }
 .ev-toggle { display: flex; padding: .2rem; border-radius: 99px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); }
-.ev-toggle button { padding: .4rem .85rem; border: 0; border-radius: 99px; color: var(--text-muted); background: transparent; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.ev-toggle button { padding: .5rem 1rem; border: 0; border-radius: 99px; color: var(--text-muted); background: transparent; font-size: .86rem; font-weight: 700; white-space: nowrap; }
 .ev-toggle button.is-active { color: #fff; background: var(--brand); }
 
 /* skeleton / empty */
@@ -1276,40 +1331,40 @@ onUnmounted(() => {
 .ev-empty h2 { margin: .5rem 0 0; font-size: 1.1rem; }
 .ev-empty p { margin: 0 0 .8rem; color: var(--text-muted); font-size: .85rem; }
 
-/* list cards */
-.ev-list { display: grid; gap: .75rem; padding: 1rem; }
-.ev-card { --c: var(--border-default); position: relative; display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) auto; gap: 1rem; align-items: start; padding: 1rem 1.1rem; border-radius: 1.1rem; border: 1px solid var(--border-subtle); background: var(--bg-card); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
-.ev-card::before { content: ''; position: absolute; left: 0; top: 1rem; bottom: 1rem; width: 4px; border-radius: 0 4px 4px 0; background: var(--c); }
-.ev-card:hover { transform: translateY(-2px); border-color: var(--border-default); box-shadow: 0 16px 30px -22px rgba(0,0,0,.45); }
-.ev-card--ongoing { --c: var(--event-status-ongoing-ink); background: linear-gradient(120deg, var(--event-status-ongoing-soft), var(--bg-card) 55%); }
-.ev-card--soon { --c: var(--event-status-soon-ink); }
-.ev-card--future { --c: var(--brand); }
-.ev-card--past { --c: var(--event-status-past-ink); }
-.ev-card--past .ev-card__body, .ev-card--past .ev-card__date { opacity: .72; }
-.ev-card__date { display: grid; place-items: center; align-content: center; height: 4.4rem; border-radius: 1rem; background: color-mix(in srgb, var(--c) 13%, var(--bg-elevated)); }
-.ev-card__date span { font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--c); }
-.ev-card__date strong { font-size: 1.55rem; line-height: 1; letter-spacing: -.04em; }
-.ev-card__body { min-width: 0; }
-.ev-card__tags { display: flex; flex-wrap: wrap; gap: .35rem; }
-.ev-tag { padding: .2rem .55rem; border: 1px solid transparent; border-radius: 99px; font-size: .64rem; font-weight: 700; }
-.ev-tag--google { color: var(--ink-sky); background: rgba(28,111,208,.1); border-color: rgba(28,111,208,.22); }
-.ev-card h2 { margin: .55rem 0 .25rem; font-size: 1.05rem; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.ev-card__time { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .78rem; color: var(--text-muted); }
-.ev-card__desc { margin: .5rem 0 0; font-size: .8rem; line-height: 1.55; color: var(--text-secondary); overflow-wrap: anywhere; }
-.ev-prog { margin-top: .8rem; max-width: 30rem; color: var(--event-status-ongoing-ink); }
-.ev-prog--next { color: var(--brand-ink); }
-.ev-prog > div:first-child { display: flex; justify-content: space-between; gap: .75rem; margin-bottom: .35rem; font-size: .72rem; font-weight: 600; }
-.ev-prog em { font-style: normal; font-weight: 800; }
-.ev-prog .ev-bar i { background: linear-gradient(90deg, currentColor, color-mix(in srgb, currentColor 55%, #fff)); }
-.ev-card__actions { display: flex; gap: .3rem; opacity: .85; }
-.ev-card:hover .ev-card__actions { opacity: 1; }
-.ev-card__actions button { padding: .42rem .8rem; border: 0; border-radius: 99px; color: var(--text-secondary); background: var(--bg-elevated); font-size: .72rem; font-weight: 700; }
-.ev-card__actions button:not(:disabled):hover { background: var(--bg-elevated-2); color: var(--text-primary); }
-.ev-card__actions .is-danger { color: var(--ink-rose); }
-.ev-card__actions .is-danger:not(:disabled):hover { background: color-mix(in srgb, var(--ink-rose) 14%, transparent); color: var(--ink-rose); }
+/* agenda */
+.ev-list { display: grid; gap: 1.9rem; padding: 1.4rem 1.6rem 1.75rem; }
+.ev-day__head { display: flex; align-items: baseline; gap: .75rem; padding-bottom: .65rem; border-bottom: 1px solid var(--border-default); }
+.ev-day__head strong { font-size: 1.2rem; letter-spacing: -.01em; }
+.ev-day__head span { font-size: .92rem; color: var(--text-muted); }
+.ev-day__head.is-today strong { color: var(--brand-ink); }
+.ev-day__rows { margin: 0; padding: 0; list-style: none; }
+.ev-row { --c: var(--brand); display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; gap: 1.25rem; align-items: start; padding: 1.1rem 0; border-bottom: 1px solid var(--border-subtle); }
+.ev-row:last-child { border-bottom: 0; }
+.ev-row--ongoing { --c: var(--event-status-ongoing-ink); }
+.ev-row--past { --c: var(--event-status-past-ink); }
+.ev-row--past .ev-row__time, .ev-row--past .ev-row__body { opacity: .65; }
+.ev-row__time { display: grid; gap: .15rem; padding-left: .9rem; border-left: 4px solid var(--c); font-variant-numeric: tabular-nums; }
+.ev-row__time b { font-size: 1.15rem; line-height: 1.3; }
+.ev-row__time small { font-size: .85rem; color: var(--text-muted); }
+.ev-row__body { min-width: 0; }
+.ev-row__title { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; }
+.ev-row h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.ev-live { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 800; color: var(--event-status-ongoing-ink); }
+.ev-google { font-size: .78rem; font-weight: 700; color: var(--ink-sky); }
+.ev-row__desc { margin: .35rem 0 0; font-size: .95rem; line-height: 1.55; color: var(--text-secondary); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ev-row__hint { margin: .35rem 0 0; font-size: .88rem; color: var(--text-muted); }
+.ev-row__actions { display: flex; gap: .2rem; }
+.ev-row__actions svg { width: 1.2rem; height: 1.2rem; }
+.ev-row__actions button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 0; border-radius: .7rem; color: var(--text-muted); background: transparent; }
+.ev-row__actions button:not(:disabled):hover { color: var(--text-primary); background: var(--bg-elevated); }
+.ev-row__actions .is-danger:not(:disabled):hover { color: var(--ink-rose); background: color-mix(in srgb, var(--ink-rose) 12%, transparent); }
+@media (hover: hover) {
+  .ev-row__actions { opacity: 0; transition: opacity .15s; }
+  .ev-row:hover .ev-row__actions, .ev-row:focus-within .ev-row__actions { opacity: 1; }
+}
 
 /* pager */
-.ev-pager { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .9rem 1rem; border-top: 1px solid var(--border-subtle); font-size: .76rem; color: var(--text-muted); }
+.ev-pager { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 1rem 1.4rem; border-top: 1px solid var(--border-subtle); font-size: .88rem; color: var(--text-muted); }
 .ev-pager > div { display: flex; gap: .25rem; max-width: 100%; overflow-x: auto; }
 .ev-pager button { min-width: 2.1rem; padding: .42rem .7rem; border: 0; border-radius: 99px; color: var(--text-secondary); background: var(--bg-elevated); font-weight: 700; }
 .ev-pager button.is-current { color: #fff; background: var(--brand); }
@@ -1370,13 +1425,16 @@ onUnmounted(() => {
 }
 @media (max-width: 760px) {
   .ev { padding: .75rem .75rem 3rem; }
-  .ev-hero { padding: 1.4rem 1.2rem; border-radius: 1.3rem; align-items: flex-start; }
-  .ev-hero__actions { width: 100%; }
-  .ev-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ev-stat { padding: .8rem; }
-  .ev-card { grid-template-columns: 3.4rem minmax(0, 1fr); gap: .75rem; padding: .9rem; }
-  .ev-card__date { height: 3.8rem; }
-  .ev-card__actions { grid-column: 1 / -1; flex-wrap: wrap; }
+  .ev-head { align-items: flex-start; }
+  .ev-head__actions { width: 100%; }
+  .ev-list { padding: 1rem; gap: 1.5rem; }
+  .ev-row { grid-template-columns: 4.6rem minmax(0, 1fr); gap: .85rem; padding: .9rem 0; }
+  .ev-row h2 { font-size: 1.1rem; }
+  .ev-bar-tools { padding: 1rem; }
+  .ev-now { padding: 1rem; }
+  .ev-row__actions { grid-column: 2; opacity: 1; }
+  .ev-now__list li { grid-template-columns: 1fr; }
+  .ev-now__timer { text-align: left; }
   .ev-cal { padding: .6rem; }
   .ev-cal__day { min-height: 4.6rem; padding: .25rem; border-radius: .6rem; }
   .ev-cal__grid, .ev-cal__weekdays { gap: .2rem; }
