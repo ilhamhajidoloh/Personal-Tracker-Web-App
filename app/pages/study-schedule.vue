@@ -4,7 +4,6 @@
       <!-- Top bar -->
       <header class="ss-top">
         <div class="ss-title">
-          <span class="ss-kicker">Study Schedule</span>
           <h1>ตารางเรียน</h1>
         </div>
         <div class="ss-toolbar">
@@ -13,9 +12,9 @@
               <option v-for="term in terms" :key="term.id" :value="term.id">{{ term.termName }}</option>
             </select>
             <span v-else class="ss-faint">ยังไม่มีภาคเรียน</span>
-            <button v-if="selectedTermId" type="button" class="ss-icon" title="แก้ไขภาคเรียน" @click="openEditTermModal">✎</button>
+            <button v-if="selectedTermId" type="button" class="ss-icon" title="แก้ไขภาคเรียน" @click="openEditTermModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
           </div>
-          <button type="button" class="ss-icon" :disabled="isLoading" title="รีเฟรช" @click="loadSchedules">↻</button>
+          <button type="button" class="ss-icon" :disabled="isLoading" title="รีเฟรช" @click="loadSchedules"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
           <button type="button" class="ss-btn" @click="openCreateTermModal">ภาคเรียนใหม่</button>
           <button type="button" class="ss-btn ss-primary" :disabled="!selectedTermId" @click="openCreateScheduleModal()">+ เพิ่มคาบเรียน</button>
         </div>
@@ -24,7 +23,7 @@
       <p v-if="errorMessage" class="ss-alert">{{ errorMessage }}</p>
 
       <section v-if="!isLoading && !terms.length" class="ss-empty">
-        <div class="ss-empty-mark">📚</div>
+        <div class="ss-empty-mark"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
         <h2>เริ่มต้นด้วยการสร้างภาคเรียน</h2>
         <p>กำหนดช่วงเวลาเรียน แล้วเพิ่มวิชาและคาบเรียนของคุณ</p>
         <button type="button" class="ss-btn ss-primary" @click="openCreateTermModal">สร้างภาคเรียน</button>
@@ -162,37 +161,17 @@
                   </span>
                 </div>
 
-                <!-- Classes List -->
-                <div v-if="getSchedulesForDay(activeMobileDay as number).length" class="ss-mobile-cards">
-                  <button
-                    v-for="item in getSchedulesForDay(activeMobileDay as number)"
-                    :key="item.id"
-                    type="button"
-                    class="ss-mobile-card"
-                    :style="{ '--c': courseTint(item.course_name) }"
-                    @click="openEditScheduleModal(item)"
-                  >
-                    <span class="ss-mobile-card-stripe"></span>
-                    <div class="ss-mobile-card-content">
-                      <div class="ss-mobile-card-top">
-                        <time class="ss-mobile-card-time">{{ formatTimeRange(item.start_time, item.end_time) }} น.</time>
-                        <span class="ss-mobile-card-badge">แก้ไข ✎</span>
-                      </div>
-                      <div class="ss-mobile-card-title">{{ item.course_name }}</div>
-                      <div v-if="item.location" class="ss-mobile-card-location">
-                        <svg class="w-3.5 h-3.5 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                          <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/>
-                          <circle cx="12" cy="10" r="3"/>
-                        </svg>
-                        <span>{{ item.location }}</span>
-                      </div>
-                    </div>
-                  </button>
-                </div>
+                <!-- Day timeline -->
+                <StudyTimeGrid
+                  v-if="getSchedulesForDay(activeMobileDay as number).length"
+                  v-bind="gridProps"
+                  :days="mobileGridDays"
+                  @select="openEditScheduleModal"
+                />
 
                 <!-- Empty Day State -->
                 <div v-else class="ss-mobile-empty-day">
-                  <span class="text-2xl">☕</span>
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><path d="M6 1v3M10 1v3M14 1v3"/></svg>
                   <p class="text-xs" style="color: var(--text-muted);">ไม่มีคาบเรียนในวัน{{ getDayLabel(activeMobileDay as number) }}</p>
                   <button
                     type="button"
@@ -235,7 +214,6 @@
                       <div class="ss-mobile-card-content">
                         <div class="ss-mobile-card-top">
                           <time class="ss-mobile-card-time">{{ formatTimeRange(item.start_time, item.end_time) }} น.</time>
-                          <span class="ss-mobile-card-badge">แก้ไข ✎</span>
                         </div>
                         <div class="ss-mobile-card-title">{{ item.course_name }}</div>
                         <div v-if="item.location" class="ss-mobile-card-location">
@@ -255,27 +233,9 @@
               </div>
             </div>
 
-            <!-- Desktop Board View (visible on desktop) -->
-            <div class="ss-board ss-desktop-view">
-              <div v-for="day in gridDays" :key="day.value" class="ss-col" :class="{ today: day.value === todayWeekday }">
-                <div class="ss-col-head">
-                  <span>{{ day.label }}</span>
-                  <i>{{ getSchedulesForDay(day.value).length }}</i>
-                </div>
-                <button
-                  v-for="item in getSchedulesForDay(day.value)"
-                  :key="item.id"
-                  type="button"
-                  class="ss-card"
-                  :style="{ '--c': courseTint(item.course_name) }"
-                  @click="openEditScheduleModal(item)"
-                >
-                  <time>{{ formatTimeRange(item.start_time, item.end_time) }}</time>
-                  <strong>{{ item.course_name }}</strong>
-                  <small v-if="item.location">{{ item.location }}</small>
-                </button>
-                <p v-if="!getSchedulesForDay(day.value).length" class="ss-free">ว่าง</p>
-              </div>
+            <!-- Desktop time grid (visible on desktop) -->
+            <div class="ss-desktop-view ss-tg-wrap">
+              <StudyTimeGrid v-bind="gridProps" :days="gridDays" @select="openEditScheduleModal" />
             </div>
           </template>
         </section>
@@ -293,8 +253,8 @@
                 <strong>{{ item.course_name }}</strong>
                 <small>วัน{{ getDayLabel(item.day_of_week) }} · {{ formatTimeRange(item.start_time, item.end_time) }}<template v-if="item.location"> · {{ item.location }}</template></small>
               </div>
-              <button type="button" class="ss-icon" title="แก้ไข" @click="openEditScheduleModal(item)">✎</button>
-              <button type="button" class="ss-icon danger" title="ลบ" :disabled="isDeletingId === item.id" @click="deleteSchedule(item.id)">{{ isDeletingId === item.id ? '…' : '🗑' }}</button>
+              <button type="button" class="ss-icon" title="แก้ไข" aria-label="แก้ไข" @click="openEditScheduleModal(item)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+              <button type="button" class="ss-icon danger" title="ลบ" :disabled="isDeletingId === item.id" aria-label="ลบ" @click="deleteSchedule(item.id)"><span v-if="isDeletingId === item.id">…</span><svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
             </li>
           </ul>
           <nav v-if="scheduleTotalPages > 1" class="ss-pager">
@@ -312,10 +272,37 @@
         <form class="ss-dialog" @submit.prevent="submitSchedule">
           <header>
             <h2>{{ formTitle }}</h2>
-            <button type="button" class="ss-icon" @click="closeScheduleModal">✕</button>
+            <button type="button" class="ss-icon" @click="closeScheduleModal"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
           </header>
           <div class="ss-fields">
             <label>ชื่อวิชา<input v-model="form.courseName" required maxlength="120" placeholder="เช่น ภาษาอังกฤษ" /></label>
+            <div class="ss-colors" role="radiogroup" aria-label="สีของวิชา">
+              <span class="ss-colors-label">สีของวิชา</span>
+              <div class="ss-colors-row">
+                <button
+                  type="button"
+                  class="ss-pick auto"
+                  :class="{ on: !form.colorHex }"
+                  role="radio"
+                  :aria-checked="!form.colorHex"
+                  title="อัตโนมัติ"
+                  @click="form.colorHex = null"
+                >A</button>
+                <button
+                  v-for="choice in COURSE_COLOR_CHOICES"
+                  :key="choice.hex"
+                  type="button"
+                  class="ss-pick"
+                  :class="{ on: form.colorHex === choice.hex }"
+                  :style="{ background: choice.hex }"
+                  role="radio"
+                  :aria-checked="form.colorHex === choice.hex"
+                  :aria-label="choice.name"
+                  :title="choice.name"
+                  @click="form.colorHex = choice.hex"
+                ></button>
+              </div>
+            </div>
             <label v-if="!isMultiSessionMode">วันเรียน
               <select v-model.number="form.dayOfWeek"><option v-for="day in dayOptions" :key="day.value" :value="day.value">{{ day.label }}</option></select>
             </label>
@@ -336,7 +323,7 @@
                 <input v-model="session.startTime" type="time" />
                 <input v-model="session.endTime" type="time" />
                 <input v-model="session.location" placeholder="สถานที่" />
-                <button type="button" class="ss-icon danger" @click="removeSession(index)">✕</button>
+                <button type="button" class="ss-icon danger" @click="removeSession(index)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
               </div>
               <button type="button" class="ss-btn" @click="addSession">+ เพิ่มคาบ</button>
             </div>
@@ -355,7 +342,7 @@
         <form class="ss-dialog" @submit.prevent="submitTerm">
           <header>
             <h2>{{ isEditingTerm ? 'แก้ไขภาคเรียน' : 'สร้างภาคเรียน' }}</h2>
-            <button type="button" class="ss-icon" @click="closeTermModal">✕</button>
+            <button type="button" class="ss-icon" @click="closeTermModal"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
           </header>
           <div class="ss-fields">
             <label>ชื่อภาคเรียน<input v-model="termForm.termName" required maxlength="120" /></label>
@@ -377,6 +364,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { getTodayTH, nowTH } from '~/utils/date'
+import { COURSE_COLOR_CHOICES, createCourseColorResolver } from '~/utils/courseColor'
 
 type ScheduleRow = {
   id: string
@@ -448,36 +436,11 @@ const gridDays = computed(() => dayOptions.filter(day =>
   day.value <= 5 || schedules.value.some(item => item.day_of_week === day.value)
 ))
 
-// Deterministic colour per course (smart mapping to match mockup, hash fallback)
-const courseColorMap: Record<string, number> = {
-  'โครงสร้างข้อมูล': 0, // Blue (var(--brand))
-  'ปฏิบัติการเว็บ': 1,  // Green (var(--ink-emerald))
-  'แคลคูลัส': 1,      // Green (var(--ink-emerald))
-  'ภาษาอังกฤษ': 2,    // Yellow (var(--ink-amber))
-  'ระบบฐานข้อมูล': 3,   // Purple (var(--brand-2))
-  'เครือข่าย': 4,       // Pink/Red (var(--ink-rose))
-}
-
-const courseColorIndex = (name: string) => {
-  const trimmed = name.trim()
-  if (courseColorMap[trimmed] !== undefined) {
-    return courseColorMap[trimmed]
-  }
-  for (const [key, val] of Object.entries(courseColorMap)) {
-    if (trimmed.includes(key) || key.includes(trimmed)) return val
-  }
-  let hash = 0
-  for (let i = 0; i < trimmed.length; i += 1) {
-    hash = ((hash * 31) + trimmed.charCodeAt(i)) >>> 0
-  }
-  return hash % 5
-}
-
-const courseTint = (name: string) => ['var(--brand)', 'var(--ink-emerald)', 'var(--ink-amber)', 'var(--brand-2)', 'var(--ink-rose)'][courseColorIndex(name)]
-const courseInk = (name: string) => ['var(--brand-ink)', 'var(--ink-emerald)', 'var(--ink-amber)', 'var(--brand-2)', 'var(--ink-rose)'][courseColorIndex(name)]
-
 const terms = ref<BackendTerm[]>([])
 const selectedTermId = ref('')
+
+// Colour per course: user's saved colour, otherwise an automatic one (shared with the dashboard)
+const courseTint = computed(() => createCourseColorResolver(terms.value.flatMap(t => t.courses)))
 
 const mapTermCourses = (term?: BackendTerm | null): ScheduleRow[] => {
   if (!term) return []
@@ -512,6 +475,7 @@ const isEditingTerm = computed(() => Boolean(editingTermId.value))
 
 const form = reactive({
   courseName: '', dayOfWeek: 1, startTime: '08:00', endTime: '09:00', location: '',
+  colorHex: null as string | null,
 })
 
 // Multi-session mode
@@ -1049,7 +1013,7 @@ const toggleMultiSessionInEdit = () => {
 
 const resetForm = () => {
   form.courseName = ''; form.dayOfWeek = 1; form.startTime = '08:00'
-  form.endTime = '09:00'; form.location = ''
+  form.endTime = '09:00'; form.location = ''; form.colorHex = null
   editingScheduleId.value = ''
   isMultiSessionMode.value = false
   multiSessions.value = [{ dayOfWeek: 1, startTime: '08:00', endTime: '09:00', location: '' }]
@@ -1072,6 +1036,7 @@ const openEditScheduleModal = (item: ScheduleRow) => {
   form.startTime = item.start_time.slice(0, 5)
   form.endTime = item.end_time.slice(0, 5)
   form.location = item.location || ''
+  form.colorHex = courseTint.value.explicitColor(item.course_name)
 
   // Find all other sessions of the same course
   const sameCourseSchedules = schedules.value.filter(s =>
@@ -1276,7 +1241,7 @@ const submitSchedule = async () => {
             dayOfWeek: dayNumberToName[session.dayOfWeek] || 'monday',
             startTime: `${session.startTime}:00`,
             endTime: `${session.endTime}:00`,
-            colorHex: null,
+            colorHex: form.colorHex,
           }
 
           if (session.id) {
@@ -1300,7 +1265,7 @@ const submitSchedule = async () => {
           dayOfWeek: dayNumberToName[form.dayOfWeek] || 'monday',
           startTime: `${form.startTime}:00`,
           endTime: `${form.endTime}:00`,
-          colorHex: null,
+          colorHex: form.colorHex,
         }
         await apiFetch(`/api/Schedule/courses/${editingScheduleId.value}`, { method: 'PUT', body })
         toastSuccess('แก้ไขคาบเรียนสำเร็จ')
@@ -1319,7 +1284,7 @@ const submitSchedule = async () => {
             dayOfWeek: dayNumberToName[session.dayOfWeek] || 'monday',
             startTime: `${session.startTime}:00`,
             endTime: `${session.endTime}:00`,
-            colorHex: null,
+            colorHex: form.colorHex,
           }
           return apiFetch('/api/Schedule/courses', { method: 'POST', body })
         })
@@ -1336,7 +1301,7 @@ const submitSchedule = async () => {
           dayOfWeek: dayNumberToName[form.dayOfWeek] || 'monday',
           startTime: `${form.startTime}:00`,
           endTime: `${form.endTime}:00`,
-          colorHex: null,
+          colorHex: form.colorHex,
         }
         await apiFetch('/api/Schedule/courses', { method: 'POST', body })
         toastSuccess('เพิ่มคาบเรียนสำเร็จ')
@@ -1369,6 +1334,42 @@ const deleteSchedule = async (scheduleId: string) => {
     isDeletingId.value = ''
   }
 }
+
+// ===== Time grid =====
+const isSelectedTermActive = computed(() => Boolean(activeTerm.value) && activeTerm.value!.id === selectedTermId.value)
+
+const positionedByDay = computed(() =>
+  Object.fromEntries(dayOptions.map(day => [day.value, getPositionedSchedulesForDay(day.value)])) as Record<number, PositionedSchedule[]>,
+)
+
+// Position of the "now" line (0-100 % of the visible hour range), only while the selected term is running
+const nowPercent = computed(() => {
+  if (!isSelectedTermActive.value) return null
+  const minutes = (currentTime.value.getHours() * 60) + currentTime.value.getMinutes()
+  const from = startHour.value * 60
+  const to = endHour.value * 60
+  if (minutes < from || minutes > to) return null
+  return ((minutes - from) / (to - from)) * 100
+})
+
+const gridStatusOf = (item: ScheduleRow) => (isSelectedTermActive.value ? getClassStatus(item) : '')
+
+const mobileGridDays = computed(() =>
+  typeof activeMobileDay.value === 'number' ? gridDays.value.filter(day => day.value === activeMobileDay.value) : [],
+)
+
+const gridProps = computed(() => ({
+  itemsByDay: positionedByDay.value,
+  hours: timelineHours.value,
+  startHour: startHour.value,
+  totalHours: totalHours.value,
+  hourHeight,
+  todayWeekday: todayWeekday.value,
+  nowPercent: nowPercent.value,
+  colorOf: courseTint.value,
+  statusOf: gridStatusOf,
+  focusId: isSelectedTermActive.value ? targetBlinkClass.value?.id : undefined,
+}))
 
 let clockTimer: ReturnType<typeof setInterval> | null = null
 
@@ -1494,7 +1495,7 @@ onUnmounted(() => {
   box-sizing: border-box;
 }
 .ss-empty.small { padding: 28px; }
-.ss-empty-mark { font-size: 40px; }
+.ss-empty-mark { color: var(--text-muted); line-height: 0; }
 .ss-empty h2 { font-size: 22px; font-weight: 800; }
 .ss-empty p { color: var(--text-muted); font-size: 13px; }
 
@@ -1517,16 +1518,15 @@ onUnmounted(() => {
   padding: 28px;
   min-height: 200px;
   border-radius: 20px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 45%, #0b1020));
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--c) 7%, var(--bg-card));
+  border: 1px solid var(--border-subtle);
+  border-left: 5px solid var(--c);
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
   overflow: hidden;
 }
-.ss-hero.idle { background: linear-gradient(135deg, var(--brand), var(--brand-2)); }
-:global(:root.theme-night) .ss-hero.idle { border: 1px solid color-mix(in srgb, var(--brand) 42%, var(--border-subtle)); background: linear-gradient(135deg, #162842, #111d32 58%, #0e1727); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 14px 32px rgba(0,0,0,.22); }
-:global(:root.theme-night) .ss-hero.idle .ss-chip { background: color-mix(in srgb, var(--brand) 25%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); }
 .ss-hero h2 {
   font-size: 28px;
   font-weight: 800;
@@ -1535,7 +1535,7 @@ onUnmounted(() => {
   word-break: break-word;
 }
 .ss-hero p {
-  opacity: .85;
+  color: var(--text-secondary);
   font-size: 14px;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -1547,16 +1547,16 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 2px;
-  color: rgba(255,255,255,.84);
+  color: var(--text-secondary);
   max-width: 100%;
 }
-.ss-next-term span { padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.13); font-size: 10px; font-weight: 800; letter-spacing: .04em; }
-.ss-next-term b { color: #fff; font-size: 16px; overflow-wrap: anywhere; word-break: break-word; }
+.ss-next-term span { padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--text-primary); font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+.ss-next-term b { color: var(--text-primary); font-size: 16px; overflow-wrap: anywhere; word-break: break-word; }
 .ss-next-term small { font-size: 13px; }
-.ss-chip { align-self: flex-start; padding: 4px 12px; border-radius: 99px; background: rgba(255, 255, 255, .2); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
-.ss-meter { height: 6px; margin-top: 10px; border-radius: 99px; background: rgba(255, 255, 255, .25); overflow: hidden; }
-.ss-meter i { display: block; height: 100%; background: #fff; border-radius: inherit; transition: width 1s linear; }
-.ss-hero-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; opacity: .95; flex-wrap: wrap; }
+.ss-chip { align-self: flex-start; padding: 4px 12px; border-radius: 99px; background: color-mix(in srgb, var(--c) 16%, transparent); color: color-mix(in srgb, var(--c) 70%, var(--text-primary)); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.ss-meter { height: 6px; margin-top: 10px; border-radius: 99px; background: color-mix(in srgb, var(--c) 18%, transparent); overflow: hidden; }
+.ss-meter i { display: block; height: 100%; background: var(--c); border-radius: inherit; transition: width 1s linear; }
+.ss-hero-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
 
 .ss-stats {
   display: grid;
@@ -1663,49 +1663,9 @@ onUnmounted(() => {
 .ss-mobile-view { display: none; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
 .ss-desktop-view { display: grid; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
 
-/* week board (desktop) */
-.ss-board {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(150px, 1fr);
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-.ss-col {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 16px;
-  background: var(--bg-elevated);
-  min-width: 0;
-  box-sizing: border-box;
-}
-.ss-col.today { background: color-mix(in srgb, var(--brand) 8%, var(--bg-elevated)); border: 2px solid color-mix(in srgb, var(--brand) 50%, transparent); }
-.ss-col-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 6px; font-size: 13px; font-weight: 800; }
-.ss-col-head i { font-style: normal; min-width: 22px; padding: 1px 7px; text-align: center; border-radius: 99px; background: var(--bg-card); font-size: 11px; color: var(--text-muted); }
-.ss-card {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  text-align: left;
-  border-radius: 10px;
-  background: var(--bg-card);
-  border-top: 3px solid var(--c);
-  color: var(--text-primary);
-  transition: transform .15s;
-  min-width: 0;
-  box-sizing: border-box;
-}
-.ss-card:hover { transform: translateY(-2px); }
-.ss-card time { font-size: 11px; font-weight: 800; color: var(--c); }
-.ss-card strong { font-size: 13px; overflow-wrap: anywhere; word-break: break-word; }
-.ss-card small { font-size: 11px; color: var(--text-muted); overflow-wrap: anywhere; word-break: break-word; line-height: 1.35; }
-.ss-free { padding: 10px 0; text-align: center; font-size: 12px; color: var(--text-muted); }
+/* week time grid (desktop) */
+.ss-tg-wrap { display: block; overflow-x: auto; padding-bottom: 6px; }
+.ss-tg-wrap :deep(.tg) { min-width: 640px; }
 
 /* Day Tabs (Mobile) */
 .ss-day-tabs {
@@ -2084,5 +2044,30 @@ onUnmounted(() => {
   .ss-session { grid-template-columns: 1fr 1fr; }
   .ss-session select, .ss-session input[placeholder] { grid-column: span 2; }
   .ss-session .ss-icon { grid-column: 2; justify-self: end; }
+}
+
+/* course colour picker */
+.ss-colors { display: grid; gap: 6px; }
+.ss-colors-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.ss-colors-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ss-pick {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 2px var(--bg-card);
+  cursor: pointer;
+  transition: transform .12s;
+}
+.ss-pick:hover { transform: scale(1.08); }
+.ss-pick.on { border-color: var(--text-primary); }
+.ss-pick.auto { display: grid; place-items: center; background: var(--bg-elevated); color: var(--text-muted); font-size: 11px; font-weight: 800; border-color: var(--border-default); }
+.ss-pick.auto.on { border-color: var(--text-primary); color: var(--text-primary); }
+
+/* edit / delete only on hover (always visible on touch) */
+@media (hover: hover) {
+  .ss-rows li .ss-icon { opacity: 0; transition: opacity .15s; }
+  .ss-rows li:hover .ss-icon,
+  .ss-rows li:focus-within .ss-icon { opacity: 1; }
 }
 </style>
