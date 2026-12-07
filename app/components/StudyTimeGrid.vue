@@ -67,8 +67,8 @@
   </div>
 </template>
 
-<script setup lang="ts">
-type GridItem = {
+<script lang="ts">
+export type GridItem = {
   id: string
   course_name: string
   start_time: string
@@ -79,10 +79,13 @@ type GridItem = {
   left: number
   width: number
 }
+</script>
+
+<script setup lang="ts" generic="T extends GridItem">
 
 const props = defineProps<{
   days: { value: number; label: string }[]
-  itemsByDay: Record<number, GridItem[]>
+  itemsByDay: Record<number, T[]>
   hours: number[]
   startHour: number
   totalHours: number
@@ -90,14 +93,14 @@ const props = defineProps<{
   todayWeekday: number
   nowPercent: number | null
   colorOf: (name: string) => string
-  statusOf: (item: GridItem) => string
+  statusOf: (item: T) => string
   focusId?: string
 }>()
 
-const emit = defineEmits<{ (e: 'select', item: GridItem): void }>()
+const emit = defineEmits<{ (e: 'select', item: T): void }>()
 
 // Rendered height of a block in px, to decide how much detail fits.
-const blockPx = (item: GridItem) => (item.height / 100) * props.totalHours * props.hourHeight
+const blockPx = (item: T) => (item.height / 100) * props.totalHours * props.hourHeight
 </script>
 
 <style scoped>
