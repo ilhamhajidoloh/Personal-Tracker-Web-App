@@ -1,1334 +1,303 @@
 <template>
   <AppTabsLayout>
-    <div class="min-h-screen relative">
-      <!-- Hero Header -->
-      <div class="relative overflow-hidden">
-        <div class="absolute inset-0 bg-gradient-to-br from-violet-600/10 via-indigo-600/5 to-purple-600/10"></div>
-        <div class="relative mx-auto w-full max-w-6xl px-4 md:px-8 py-8 md:py-12">
-          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-            <div class="flex items-center gap-5">
-              <!-- Avatar -->
-              <div class="relative group">
-                <div class="w-20 h-20 md:w-24 md:h-24 rounded-3xl overflow-hidden shadow-2xl shadow-violet-500/30 relative flex items-center justify-center border-2 border-violet-500/40 bg-gradient-to-br from-violet-600/40 to-indigo-700/40">
-                  <img
-                    v-if="profileImageUrl"
-                    :src="profileImageUrl"
-                    :alt="displayName"
-                    class="w-full h-full object-cover"
-                    @error="userMe ? userMe.profileImageUrl = null : null"
-                  />
-                  <div
-                    v-else
-                    class="w-full h-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-4xl font-bold text-white"
-                  >
-                    {{ avatarFallback }}
-                  </div>
-                  <div
-                    v-if="isUploadingAvatar || isDeletingAvatar"
-                    class="absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-1.5 text-white text-xs font-medium"
-                  >
-                    <span class="inline-block w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                    <span>{{ isUploadingAvatar ? 'กำลังอัปโหลด...' : 'กำลังลบ...' }}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  @click="triggerSelectAvatar"
-                  :disabled="isUploadingAvatar || isDeletingAvatar"
-                  class="absolute -bottom-1 -right-1 w-8 h-8 rounded-xl bg-violet-600 hover:bg-violet-500 text-white shadow-lg flex items-center justify-center border-2 border-gray-900 transition-transform active:scale-95 disabled:opacity-50"
-                >
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                </button>
-                <input
-                  ref="avatarFileInput"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  class="hidden"
-                  @change="handleAvatarFileChange"
-                />
-              </div>
-              <!-- User Info -->
-              <div>
-                <h1 class="text-2xl md:text-3xl font-bold text-white">{{ displayName }}</h1>
-                <p class="text-sm text-gray-400 mt-1">{{ currentUser?.email || '-' }}</p>
-                <div class="flex items-center gap-2 mt-2">
-                  <span v-if="profileImageUrl" class="inline-flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300 font-medium">
-                    ☁️ Oracle Storage
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <button
-                @click="openEditProfileModal"
-                class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-sm font-semibold text-white transition-all tap-scale shadow-lg shadow-violet-600/30"
-              >
-                ✏️ แก้ไข
-              </button>
-              <button
-                v-if="profileImageUrl"
-                @click="handleDeleteAvatar"
-                :disabled="isUploadingAvatar || isDeletingAvatar"
-                class="px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-sm font-semibold text-rose-300 transition-all tap-scale disabled:opacity-50"
-              >
-                🗑️ ลบรูป
-              </button>
-              <button
-                @click="loadProfile"
-                :disabled="isLoading"
-                class="px-4 py-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-700 border border-gray-700/60 text-sm font-semibold text-gray-300 hover:text-white transition-all tap-scale disabled:opacity-50"
-              >
-                <svg class="w-4 h-4 inline-block" :class="isLoading ? 'animate-spin' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg>
-              </button>
-            </div>
-          </div>
-        </div>
+    <div class="pf-page">
+      <!-- Hidden avatar input -->
+      <input
+        ref="avatarFileInput"
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        class="hidden"
+        @change="handleAvatarFileChange"
+      />
+
+      <!-- Identity -->
+      <div class="pf-me">
+        <button
+          type="button"
+          class="pf-avatar"
+          :disabled="isUploadingAvatar || isDeletingAvatar"
+          :aria-label="profileImageUrl ? 'เปลี่ยนรูปโปรไฟล์' : 'อัปโหลดรูปโปรไฟล์'"
+          @click="triggerSelectAvatar"
+        >
+          <img
+            v-if="profileImageUrl"
+            :src="profileImageUrl"
+            :alt="displayName"
+            @error="userMe ? userMe.profileImageUrl = null : null"
+          />
+          <span v-else>{{ avatarFallback }}</span>
+          <span v-if="isUploadingAvatar || isDeletingAvatar" class="pf-avatar-busy">
+            <span class="pf-spin"></span>
+          </span>
+          <span v-else class="pf-avatar-cam" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </span>
+        </button>
+        <button type="button" class="pf-me-text" @click="openEditProfileModal">
+          <h1>{{ displayName }}</h1>
+          <p>{{ currentUser?.email || '-' }}</p>
+        </button>
+        <svg class="pf-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </div>
 
-      <!-- Main Content -->
-      <div class="mx-auto w-full max-w-6xl px-4 md:px-8 py-6 space-y-8">
+      <div v-if="errorMessage" class="pf-error" role="alert">{{ errorMessage }}</div>
 
-        <!-- Error Message -->
-        <div v-if="errorMessage" class="rounded-2xl px-5 py-4 text-sm flex items-center gap-3 font-medium border-2 border-amber-500/30 bg-amber-500/10">
-          <span class="text-2xl">⚠️</span>
-          <span class="text-amber-200">{{ errorMessage }}</span>
-        </div>
+      <div v-if="isLoading" class="pf-loading">
+        <span class="pf-spin"></span>
+        <span>กำลังโหลดข้อมูลโปรไฟล์...</span>
+      </div>
 
-        <!-- Loading State -->
-        <div v-if="isLoading" class="flex flex-col items-center justify-center py-20 gap-4">
-          <span class="inline-block w-12 h-12 border-4 border-violet-400/30 border-t-violet-400 rounded-full animate-spin"></span>
-          <span class="text-gray-400 text-lg">กำลังโหลดข้อมูลโปรไฟล์...</span>
-        </div>
-
-        <template v-else>
-
-          <!-- Account Details Grid -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div class="space-y-3">
-              <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider">ข้อมูลส่วนตัว</div>
-              <div class="space-y-2">
-                <div class="flex items-center justify-between py-3 px-4 rounded-xl bg-gray-800/40 border border-gray-700/50">
-                  <span class="text-sm text-gray-400">ชื่อ</span>
-                  <span class="text-sm font-medium text-white">{{ firstName }}</span>
-                </div>
-                <div class="flex items-center justify-between py-3 px-4 rounded-xl bg-gray-800/40 border border-gray-700/50">
-                  <span class="text-sm text-gray-400">นามสกุล</span>
-                  <span class="text-sm font-medium text-white">{{ lastName }}</span>
-                </div>
-              </div>
+      <div v-else class="pf-grid">
+        <!-- LEFT -->
+        <div class="pf-col">
+          <!-- Modules -->
+          <section>
+            <div class="pf-sec-h">
+              <h2>ฟังก์ชันที่ใช้</h2>
+              <span class="pf-meta">{{ enabledModules.length }} / {{ allModules.length }}</span>
             </div>
-
-            <div class="space-y-3">
-              <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider">บัญชี</div>
-              <div class="space-y-2">
-                <div class="flex items-center justify-between py-3 px-4 rounded-xl bg-gray-800/40 border border-gray-700/50">
-                  <span class="text-sm text-gray-400">อีเมล</span>
-                  <span class="text-xs font-medium text-white break-all text-right">{{ currentUser?.email || '-' }}</span>
-                </div>
-                <div class="py-3 px-4 rounded-xl bg-gray-800/40 border border-gray-700/50">
-                  <div class="flex items-center justify-between mb-2">
-                    <span class="text-sm text-gray-400">รหัสผ่าน</span>
-                    <button
-                      @click="openChangePasswordModal"
-                      class="text-xs font-semibold text-violet-400 hover:text-violet-300"
-                    >
-                      {{ userHasPassword ? 'เปลี่ยน' : 'ตั้งค่า' }}
-                    </button>
-                  </div>
-                  <span class="text-xs text-gray-500">{{ userHasPassword ? '•••••••• (ตั้งค่าแล้ว)' : 'ยังไม่ได้ตั้งรหัสผ่าน' }}</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="space-y-3">
-              <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider">การดำเนินการ</div>
-              <div class="space-y-2">
-                <button
-                  @click="triggerSelectAvatar"
-                  :disabled="isUploadingAvatar || isDeletingAvatar"
-                  class="w-full py-3 px-4 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/40 text-sm font-semibold text-violet-300 transition-all tap-scale disabled:opacity-50 text-left flex items-center gap-2"
-                >
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  {{ profileImageUrl ? 'เปลี่ยนรูปโปรไฟล์' : 'อัปโหลดรูปโปรไฟล์' }}
-                </button>
-                <button
-                  @click="openEditProfileModal"
-                  class="w-full py-3 px-4 rounded-xl bg-gray-800/60 hover:bg-gray-800 border border-gray-700/60 text-sm font-semibold text-gray-300 hover:text-white transition-all tap-scale text-left flex items-center gap-2"
-                >
-                  ✏️ แก้ไขข้อมูลโปรไฟล์
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- App Modules Section -->
-          <div>
-            <div class="flex items-center justify-between mb-5">
-              <div>
-                <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                  <span class="text-2xl">✨</span>
-                  จัดการฟังก์ชันการใช้งาน
-                </h2>
-                <p class="text-sm text-gray-500 mt-1">เปิดหรือปิดโมดูลที่คุณต้องการใช้งาน</p>
-              </div>
-              <div class="flex items-center gap-2">
-                <button
-                  @click="handleEnableAllModules"
-                  class="text-xs font-semibold px-3 py-2 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/40 text-violet-300 transition-all tap-scale"
-                >
-                  ✓ เปิดทั้งหมด
-                </button>
-                <button
-                  @click="handleEnableOnlyCashflow"
-                  class="text-xs font-semibold px-3 py-2 rounded-xl bg-gray-800/60 hover:bg-gray-800 border border-gray-700/60 text-gray-400 hover:text-white transition-all tap-scale"
-                >
-                  ⚡ เฉพาะการเงิน
-                </button>
-              </div>
-            </div>
-
-            <div class="mb-4 px-4 py-3 rounded-xl bg-gray-800/30 border border-gray-700/50 flex items-center justify-between">
-              <span class="text-sm text-gray-400">
-                เปิดใช้งาน <span class="text-violet-400 font-bold">{{ enabledModules.length }}</span> / {{ allModules.length }} ฟังก์ชัน
-              </span>
-              <span class="text-xs text-gray-500">การเปลี่ยนแปลงมีผลทันที</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div class="pf-list">
               <div
                 v-for="mod in allModules"
                 :key="mod.id"
-                @click="handleToggleModule(mod.id, mod.shortLabel)"
-                class="relative p-4 rounded-2xl border transition-all duration-200 cursor-pointer tap-scale select-none overflow-hidden group"
-                :class="isModuleEnabled(mod.id)
-                  ? 'bg-gradient-to-br from-violet-600/15 via-violet-600/10 to-violet-600/5 border-violet-500/40 shadow-lg shadow-violet-500/10'
-                  : 'bg-gray-800/30 border-gray-700/50 opacity-60 hover:opacity-80'"
+                class="pf-row"
+                :class="{ 'pf-dim': !isModuleEnabled(mod.id) }"
               >
-                <div class="absolute top-3 right-3">
-                  <div
-                    class="w-12 h-6 rounded-full transition-all duration-300 flex items-center"
-                    :style="{
-                      padding: '2px',
-                      backgroundColor: isModuleEnabled(mod.id) ? '#8b5cf6' : '#4b5563'
-                    }"
-                  >
-                    <div
-                      class="w-5 h-5 rounded-full bg-white shadow-md transition-transform duration-300"
-                      :style="{
-                        transform: isModuleEnabled(mod.id) ? 'translateX(24px)' : 'translateX(0px)'
-                      }"
-                    />
-                  </div>
-                </div>
-
-                <div class="pr-16">
-                  <div class="text-3xl mb-2">{{ mod.icon }}</div>
-                  <h3 class="text-base font-bold text-white mb-1">{{ mod.label }}</h3>
-                  <p class="text-xs text-gray-400 leading-relaxed">{{ mod.description }}</p>
-                </div>
-
-                <div class="mt-3 pt-3 border-t border-gray-700/30">
-                  <span
-                    class="text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wide"
-                    :class="isModuleEnabled(mod.id)
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-gray-700/30 text-gray-500 border border-gray-600/30'"
-                  >
-                    {{ isModuleEnabled(mod.id) ? 'Active' : 'Inactive' }}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Integrations Section -->
-          <div>
-            <h2 class="text-xl font-bold text-white mb-5 flex items-center gap-2">
-              <span class="text-2xl">🔗</span>
-              การเชื่อมต่อและการแจ้งเตือน
-            </h2>
-
-            <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-
-              <!-- LINE Integration Card -->
-              <div class="rounded-2xl border border-gray-700/60 bg-gradient-to-br from-green-500/5 to-green-600/5 overflow-hidden">
-                <div class="p-5 border-b border-gray-700/60 flex items-center justify-between">
-                  <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-xl bg-green-500/20 flex items-center justify-center text-2xl">💬</div>
-                    <div>
-                      <h3 class="text-base font-bold text-white">LINE Integration</h3>
-                      <p class="text-xs text-gray-500 mt-0.5">รับแจ้งเตือนผ่าน LINE</p>
-                    </div>
-                  </div>
-                  <span
-                    class="text-xs px-3 py-1.5 rounded-full font-semibold border"
-                    :class="lineStatusBadgeClass"
-                  >
-                    {{ lineStatus.connected ? '✓ เชื่อมต่อแล้ว' : '○ ยังไม่เชื่อมต่อ' }}
-                  </span>
-                </div>
-
-                <div class="p-5">
-                  <div v-if="isLineLoading" class="flex items-center gap-2 text-sm text-gray-400 py-8 justify-center">
-                    <span class="inline-block w-5 h-5 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin"></span>
-                    กำลังตรวจสอบ...
-                  </div>
-
-                  <div v-else class="space-y-4">
-                    <!-- Status Info -->
-                    <div v-if="lineStatus.connected" class="space-y-2">
-                      <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-gray-800/40">
-                        <span class="text-xs text-gray-500">LINE User ID</span>
-                        <span class="text-xs text-gray-300 font-mono">{{ lineStatus.lineUserId.substring(0, 8) }}...</span>
-                      </div>
-                      <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-gray-800/40">
-                        <span class="text-xs text-gray-500">การแจ้งเตือน</span>
-                        <span class="text-xs font-semibold" :class="lineStatus.notificationsEnabled ? 'text-emerald-400' : 'text-gray-400'">
-                          {{ lineStatus.notificationsEnabled ? '✓ เปิด' : '○ ปิด' }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <!-- Quick Connect -->
-                    <div v-if="!lineStatus.connected" class="p-4 rounded-xl bg-sky-500/10 border border-sky-500/20 space-y-3">
-                      <p class="text-sm font-medium text-white">เชื่อมต่อแบบง่าย</p>
-                      <p class="text-xs text-sky-300 leading-relaxed">กดสร้างโค้ด แล้วส่งข้อความไปที่ {{ lineBotDisplayName }}</p>
-                      <div class="flex flex-wrap gap-2">
-                        <button
-                          @click="generateLineLinkCode()"
-                          :disabled="isGeneratingLineCode"
-                          class="flex-1 px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white transition-all tap-scale disabled:opacity-50"
-                        >
-                          {{ isGeneratingLineCode ? 'กำลังสร้าง...' : 'สร้างโค้ด' }}
-                        </button>
-                        <button
-                          @click="openLineForConnection"
-                          class="flex-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition-all tap-scale"
-                        >
-                          เปิด LINE
-                        </button>
-                      </div>
-                      <div v-if="lineLinkCode" class="mt-3 p-3 rounded-lg bg-gray-900/60 border border-gray-700/60">
-                        <p class="text-[10px] text-gray-500 uppercase mb-2">ข้อความที่ต้องส่ง</p>
-                        <textarea
-                          :value="lineLinkCode.code"
-                          rows="2"
-                          readonly
-                          class="w-full bg-gray-800/70 border border-gray-700/60 rounded-lg px-2 py-1.5 text-xs text-gray-200 outline-none resize-none font-mono"
-                        ></textarea>
-                        <div class="mt-2 flex items-center justify-between">
-                          <span class="text-[10px] text-gray-500">หมดอายุ {{ lineLinkCodeExpiresAtText }}</span>
-                          <button
-                            @click="copyLineLinkCode"
-                            class="px-2 py-1 rounded text-[10px] bg-gray-800 hover:bg-gray-700 text-gray-300"
-                          >คัดลอก</button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Settings -->
-                    <div v-if="lineStatus.connected" class="space-y-3">
-                      <label class="flex items-center gap-2 p-3 rounded-lg bg-gray-800/40 cursor-pointer hover:bg-gray-800/60 transition">
-                        <input v-model="lineNotificationsEnabled" type="checkbox" class="accent-violet-500">
-                        <span class="text-xs text-gray-300">แจ้งเตือนงาน/กิจกรรม</span>
-                      </label>
-                      <label class="flex items-center gap-2 p-3 rounded-lg bg-gray-800/40 cursor-pointer hover:bg-gray-800/60 transition">
-                        <input v-model="lineClassRemindersEnabled" type="checkbox" class="accent-violet-500">
-                        <span class="text-xs text-gray-300">แจ้งเตือนคาบเรียน</span>
-                      </label>
-                      <div v-if="lineClassRemindersEnabled" class="pl-6">
-                        <select
-                          v-model.number="lineClassReminderMinutes"
-                          class="w-full bg-gray-800 border border-gray-700/60 rounded-lg px-3 py-2 text-xs text-white"
-                        >
-                          <option :value="5">5 นาที</option>
-                          <option :value="10">10 นาที</option>
-                          <option :value="15">15 นาที</option>
-                          <option :value="30">30 นาที</option>
-                          <option :value="60">1 ชั่วโมง</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <!-- Actions -->
-                    <div class="flex flex-wrap gap-2 pt-2">
-                      <button
-                        v-if="lineStatus.connected"
-                        @click="saveLinePreferences"
-                        :disabled="isSavingLine"
-                        class="flex-1 px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white transition-all tap-scale disabled:opacity-50"
-                      >
-                        {{ isSavingLine ? 'กำลังบันทึก...' : 'บันทึก' }}
-                      </button>
-                      <button
-                        v-if="lineStatus.connected"
-                        @click="sendLineTestMessage"
-                        :disabled="isTestingLine"
-                        class="px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700/60 text-xs text-gray-300 transition-all tap-scale disabled:opacity-50"
-                      >
-                        ทดสอบ
-                      </button>
-                      <button
-                        v-if="lineStatus.connected"
-                        @click="disconnectLine"
-                        class="px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-xs text-rose-300 transition-all tap-scale"
-                      >
-                        ยกเลิก
-                      </button>
-                      <button
-                        @click="refreshLineStatus"
-                        :disabled="isLineLoading"
-                        class="px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700/60 text-xs text-gray-400 transition-all tap-scale disabled:opacity-50"
-                      >
-                        รีเฟรช
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Google Calendar Card -->
-              <div class="rounded-2xl border border-gray-700/60 bg-gradient-to-br from-sky-500/5 to-sky-600/5 overflow-hidden">
-                <div class="p-5 border-b border-gray-700/60 flex items-center justify-between">
-                  <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-xl bg-sky-500/20 flex items-center justify-center text-2xl">📅</div>
-                    <div>
-                      <h3 class="text-base font-bold text-white">Google Calendar</h3>
-                      <p class="text-xs text-gray-500 mt-0.5">ซิงค์กิจกรรมอัตโนมัติ</p>
-                    </div>
-                  </div>
-                  <span
-                    class="text-xs px-3 py-1.5 rounded-full font-semibold border"
-                    :class="googleStatusBadgeClass"
-                  >
-                    {{ googleStatus.connected ? '✓ เชื่อมต่อแล้ว' : '○ ยังไม่เชื่อมต่อ' }}
-                  </span>
-                </div>
-
-                <div class="p-5">
-                  <div v-if="isGoogleLoading" class="flex items-center gap-2 text-sm text-gray-400 py-8 justify-center">
-                    <span class="inline-block w-5 h-5 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin"></span>
-                    กำลังตรวจสอบ...
-                  </div>
-
-                  <div v-else class="space-y-4">
-                    <div v-if="!googleStatus.connected" class="text-center py-8">
-                      <p class="text-sm text-gray-400 mb-4">เชื่อมต่อเพื่อซิงค์กิจกรรมไปยัง Google Calendar</p>
-                      <a
-                        href="/api/google/auth"
-                        class="inline-block px-4 py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-sm font-semibold text-white transition-all tap-scale shadow-lg shadow-violet-600/30"
-                      >
-                        เชื่อมต่อ Google
-                      </a>
-                    </div>
-
-                    <div v-else class="space-y-3">
-                      <div class="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                        <p class="text-sm font-medium text-emerald-300">✓ เชื่อมต่อสำเร็จ</p>
-                        <p class="text-xs text-emerald-400/70 mt-1">กิจกรรมใหม่จะถูกซิงค์อัตโนมัติ</p>
-                      </div>
-
-                      <div class="flex flex-wrap gap-2">
-                        <button
-                          @click="syncAllEvents"
-                          :disabled="isSyncingAllGoogle"
-                          class="flex-1 px-3 py-2 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/40 text-xs font-semibold text-violet-300 transition-all tap-scale disabled:opacity-50"
-                        >
-                          {{ isSyncingAllGoogle ? 'กำลังซิงค์...' : 'ซิงค์ย้อนหลัง' }}
-                        </button>
-                        <button
-                          @click="disconnectGoogle"
-                          :disabled="isDisconnectingGoogle"
-                          class="px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-xs text-rose-300 transition-all tap-scale disabled:opacity-50"
-                        >
-                          ยกเลิก
-                        </button>
-                        <button
-                          @click="refreshGoogleStatus"
-                          :disabled="isGoogleLoading"
-                          class="px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700/60 text-xs text-gray-400 transition-all tap-scale disabled:opacity-50"
-                        >
-                          รีเฟรช
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-
-            <!-- Email Notification Card (Full Width) -->
-            <div class="rounded-2xl border border-gray-700/60 bg-gradient-to-br from-rose-500/5 to-rose-600/5 overflow-hidden">
-              <div class="p-5 border-b border-gray-700/60 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                  <div class="w-12 h-12 rounded-xl bg-rose-500/20 flex items-center justify-center text-2xl">✉️</div>
-                  <div>
-                    <h3 class="text-base font-bold text-white">Email Notification</h3>
-                    <p class="text-xs text-gray-500 mt-0.5">Gmail SMTP แจ้งเตือนอัตโนมัติ</p>
-                  </div>
-                </div>
-                <span
-                  class="text-xs px-3 py-1.5 rounded-full font-semibold border"
-                  :class="emailStatusBadgeClass"
-                >
-                  {{ emailStatusLabel }}
+                <svg class="pf-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="moduleIconPath(mod.id)"></svg>
+                <span class="pf-t">
+                  {{ mod.shortLabel }}
+                  <small>{{ mod.description }}</small>
                 </span>
-              </div>
-
-              <div class="p-5">
-                <div v-if="isEmailLoading" class="flex items-center gap-2 text-sm text-gray-400 py-8 justify-center">
-                  <span class="inline-block w-5 h-5 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin"></span>
-                  กำลังตรวจสอบ...
-                </div>
-
-                <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  <!-- Left: Configuration -->
-                  <div class="space-y-4">
-                    <div class="space-y-2">
-                      <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-gray-800/40">
-                        <span class="text-xs text-gray-500">Gmail Sender</span>
-                        <span class="text-xs text-gray-300 font-mono">{{ emailStatus.smtpUserMasked || 'ไม่ได้ตั้งค่า' }}</span>
-                      </div>
-                      <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-gray-800/40">
-                        <span class="text-xs text-gray-500">สถานะ</span>
-                        <span class="text-xs font-semibold" :class="emailPrefs.enabled && isEmailConfigured ? 'text-emerald-400' : 'text-gray-400'">
-                          {{ isEmailConfigured ? (emailPrefs.enabled ? '✓ เปิด' : '○ ปิด') : 'ไม่พร้อม' }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label class="block text-xs font-medium text-gray-400 mb-1.5">ส่งไปยังอีเมล</label>
-                      <input
-                        v-model="emailPrefs.recipientEmail"
-                        type="email"
-                        :placeholder="currentUser?.email || 'your_email@gmail.com'"
-                        class="w-full bg-gray-800/80 border border-gray-700/60 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 outline-none focus:border-violet-500"
-                      >
-                    </div>
-
-                    <label class="flex items-center gap-2 p-3 rounded-lg bg-gray-800/40 cursor-pointer hover:bg-gray-800/60 transition">
-                      <input v-model="emailPrefs.enabled" type="checkbox" class="accent-violet-500">
-                      <span class="text-xs text-gray-300 font-medium">เปิดรับการแจ้งเตือนทาง Email</span>
-                    </label>
-                  </div>
-
-                  <!-- Right: Categories -->
-                  <div class="space-y-3">
-                    <p class="text-xs font-semibold text-gray-400 uppercase">หมวดหมู่การแจ้งเตือน</p>
-                    <label class="flex items-start gap-2 p-2.5 rounded-lg bg-gray-800/40 cursor-pointer hover:bg-gray-800/60 transition">
-                      <input v-model="emailPrefs.classReminders" type="checkbox" class="mt-0.5 accent-violet-500">
-                      <div class="flex-1">
-                        <span class="text-xs text-gray-200 font-medium">📚 ตารางเรียน</span>
-                        <p class="text-[10px] text-gray-500 mt-0.5">แจ้งเตือนก่อนคาบเรียนเริ่ม</p>
-                      </div>
-                    </label>
-                    <div v-if="emailPrefs.classReminders" class="pl-6">
-                      <select
-                        v-model.number="emailPrefs.classReminderMinutes"
-                        class="w-full bg-gray-800 border border-gray-700/60 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                      >
-                        <option :value="5">5 นาที</option>
-                        <option :value="10">10 นาที</option>
-                        <option :value="15">15 นาที</option>
-                        <option :value="30">30 นาที</option>
-                        <option :value="60">1 ชั่วโมง</option>
-                      </select>
-                    </div>
-
-                    <label class="flex items-start gap-2 p-2.5 rounded-lg bg-gray-800/40 cursor-pointer hover:bg-gray-800/60 transition">
-                      <input v-model="emailPrefs.eventReminders" type="checkbox" class="mt-0.5 accent-violet-500">
-                      <div class="flex-1">
-                        <span class="text-xs text-gray-200 font-medium">📅 กิจกรรม</span>
-                        <p class="text-[10px] text-gray-500 mt-0.5">แจ้งเตือนกิจกรรมตามเวลา</p>
-                      </div>
-                    </label>
-
-                    <label class="flex items-start gap-2 p-2.5 rounded-lg bg-gray-800/40 cursor-pointer hover:bg-gray-800/60 transition">
-                      <input v-model="emailPrefs.taskReminders" type="checkbox" class="mt-0.5 accent-violet-500">
-                      <div class="flex-1">
-                        <span class="text-xs text-gray-200 font-medium">✅ งานและการบ้าน</span>
-                        <p class="text-[10px] text-gray-500 mt-0.5">แจ้งเตือนใกล้ครบกำหนด</p>
-                      </div>
-                    </label>
-
-                    <label class="flex items-start gap-2 p-2.5 rounded-lg bg-gray-800/40 cursor-pointer hover:bg-gray-800/60 transition">
-                      <input v-model="emailPrefs.billReminders" type="checkbox" class="mt-0.5 accent-violet-500">
-                      <div class="flex-1">
-                        <span class="text-xs text-gray-200 font-medium">💳 บิลประจำ</span>
-                        <p class="text-[10px] text-gray-500 mt-0.5">แจ้งเตือนบิลรายเดือน</p>
-                      </div>
-                    </label>
-
-                    <label class="flex items-start gap-2 p-2.5 rounded-lg bg-gray-800/40 cursor-pointer hover:bg-gray-800/60 transition">
-                      <input v-model="emailPrefs.noteReminders" type="checkbox" class="mt-0.5 accent-violet-500">
-                      <div class="flex-1">
-                        <span class="text-xs text-gray-200 font-medium">🔔 Note เตือนความจำ</span>
-                        <p class="text-[10px] text-gray-500 mt-0.5">แจ้ง Note ตามวันและเวลาที่ตั้งไว้</p>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                <div class="flex flex-wrap gap-2 mt-5 pt-4 border-t border-gray-700/50">
-                  <button
-                    @click="handleSaveEmailSettings"
-                    :disabled="isSavingEmail"
-                    class="flex-1 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-sm font-semibold text-white transition-all tap-scale disabled:opacity-50"
-                  >
-                    {{ isSavingEmail ? 'กำลังบันทึก...' : 'บันทึก' }}
-                  </button>
-                  <button
-                    @click="handleSendEmailTest"
-                    :disabled="isTestingEmail"
-                    class="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700/60 text-sm text-gray-300 transition-all tap-scale disabled:opacity-50"
-                  >
-                    {{ isTestingEmail ? 'กำลังส่ง...' : '📧 ทดสอบ' }}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  class="pf-sw"
+                  :aria-checked="isModuleEnabled(mod.id)"
+                  :aria-label="mod.shortLabel"
+                  @click="handleToggleModule(mod.id, mod.shortLabel)"
+                ></button>
               </div>
             </div>
+            <div class="pf-foot">
+              <button type="button" class="pf-link" @click="handleEnableAllModules">เปิดทั้งหมด</button>
+              <button type="button" class="pf-link" @click="handleEnableOnlyCashflow">เฉพาะการเงิน</button>
+            </div>
+          </section>
 
-          </div>
-
-        </template>
-      </div>
-    </div>
-      <!-- Legacy duplicate profile layout retained temporarily but never rendered. -->
-      <template v-if="false">
-        <!-- Error -->
-        <div
-          v-if="errorMessage"
-          class="rounded-2xl px-4 py-3 text-sm flex items-center gap-2 font-medium"
-          style="background: rgba(182, 133, 42, 0.1); border: 1px solid rgba(182, 133, 42, 0.3); color: var(--ink-amber);"
-        >
-          <span>⚠️</span><span>{{ errorMessage }}</span>
-        </div>
-
-        <!-- Loading -->
-        <div
-          v-if="isLoading"
-          class="glass-card px-6 py-12 flex items-center justify-center gap-3"
-        >
-          <span class="inline-block w-6 h-6 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin"></span>
-          <span class="text-gray-400">กำลังโหลดข้อมูลโปรไฟล์...</span>
-        </div>
-
-        <template v-else>
-          <!-- Profile Section -->
-          <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <!-- Avatar Card -->
-            <div class="lg:col-span-1 glass-card p-6 flex flex-col items-start justify-between">
-              <div class="w-full">
-                <!-- Avatar with Upload & Delete controls -->
-                <div class="relative mb-4 group inline-block">
-                  <div 
-                    class="w-24 h-24 rounded-2xl overflow-hidden shadow-xl shadow-violet-500/20 relative flex items-center justify-center border-2 border-violet-500/30 bg-gradient-to-br from-violet-600/30 to-indigo-700/30"
-                  >
-                    <!-- Real Avatar Image -->
-                    <img 
-                      v-if="profileImageUrl" 
-                      :src="profileImageUrl" 
-                      :alt="displayName"
-                      class="w-full h-full object-cover"
-                      @error="userMe ? userMe.profileImageUrl = null : null"
-                    />
-                    <!-- Fallback letter avatar -->
-                    <div 
-                      v-else 
-                      class="w-full h-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-3xl font-bold text-white shadow-xl shadow-violet-500/25"
-                    >
-                      {{ avatarFallback }}
-                    </div>
-
-                    <!-- Loading overlay -->
-                    <div 
-                      v-if="isUploadingAvatar || isDeletingAvatar" 
-                      class="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center gap-1 text-white text-[11px] font-medium"
-                    >
-                      <span class="inline-block w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                      <span>{{ isUploadingAvatar ? 'กำลังอัปโหลด...' : 'กำลังลบ...' }}</span>
-                    </div>
-
-                    <!-- Hover Quick Overlay -->
-                    <button 
-                      v-if="!isUploadingAvatar && !isDeletingAvatar"
-                      type="button"
-                      @click="triggerSelectAvatar"
-                      class="absolute inset-0 bg-black/50 backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 text-white text-[11px] font-medium cursor-pointer"
-                      title="เปลี่ยนรูปภาพ"
-                    >
-                      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                      <span>เปลี่ยนรูป</span>
-                    </button>
-                  </div>
-
-                  <!-- Quick Camera Button badge -->
-                  <button 
-                    type="button" 
-                    @click="triggerSelectAvatar"
-                    :disabled="isUploadingAvatar || isDeletingAvatar"
-                    class="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-xl bg-violet-600 hover:bg-violet-500 text-white shadow-md flex items-center justify-center border-2 border-gray-900 transition-transform active:scale-95 cursor-pointer disabled:opacity-50"
-                    title="อัปโหลดรูปภาพใหม่"
-                  >
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                  </button>
-
-                  <!-- Hidden file input -->
-                  <input 
-                    ref="avatarFileInput" 
-                    type="file" 
-                    accept="image/jpeg,image/png,image/webp,image/gif" 
-                    class="hidden" 
-                    @change="handleAvatarFileChange" 
-                  />
-                </div>
-
-                <div class="flex items-center gap-2 flex-wrap mb-1">
-                  <h2 class="text-lg font-bold text-white leading-tight">{{ displayName }}</h2>
-                  <span v-if="profileImageUrl" class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300 font-medium">
-                    ☁️ Oracle Storage
-                  </span>
-                </div>
-                <p class="text-xs text-gray-500 break-all">{{ currentUser?.email || '-' }}</p>
-
-                <!-- Avatar action buttons -->
-                <div class="mt-3 flex gap-2 w-full">
-                  <button
-                    type="button"
-                    @click="triggerSelectAvatar"
-                    :disabled="isUploadingAvatar || isDeletingAvatar"
-                    class="flex-1 py-2 px-3 rounded-xl bg-gray-800/80 hover:bg-gray-800 border border-gray-700/60 text-xs font-medium text-gray-200 transition-all flex items-center justify-center gap-1.5 tap-scale disabled:opacity-50"
-                  >
-                    <svg class="w-3.5 h-3.5 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                    <span>{{ profileImageUrl ? 'เปลี่ยนรูป' : 'อัปโหลดรูป' }}</span>
-                  </button>
-                  <button
-                    v-if="profileImageUrl"
-                    type="button"
-                    @click="handleDeleteAvatar"
-                    :disabled="isUploadingAvatar || isDeletingAvatar"
-                    class="py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-400 transition-all flex items-center justify-center gap-1 tap-scale disabled:opacity-50"
-                    title="ลบรูปโปรไฟล์"
-                  >
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                  </button>
-                </div>
-
-                <div class="mt-4 w-full space-y-2">
-                  <div class="flex items-center justify-between py-1.5 border-b border-gray-800/60">
-                    <span class="text-xs text-gray-500">ชื่อ</span>
-                    <span class="text-xs font-medium text-white">{{ firstName }}</span>
-                  </div>
-                  <div class="flex items-center justify-between py-1.5">
-                    <span class="text-xs text-gray-500">นามสกุล</span>
-                    <span class="text-xs font-medium text-white">{{ lastName }}</span>
-                  </div>
-                </div>
-              </div>
-
+          <!-- Account -->
+          <section>
+            <div class="pf-sec-h"><h2>บัญชี</h2></div>
+            <div class="pf-list">
+              <button type="button" class="pf-row pf-row-btn" @click="openChangePasswordModal">
+                <svg class="pf-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                <span class="pf-t">รหัสผ่าน</span>
+                <span class="pf-v">{{ userHasPassword ? 'ตั้งค่าแล้ว' : 'ยังไม่ได้ตั้ง' }}</span>
+                <svg class="pf-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              </button>
               <button
-                @click="openEditProfileModal"
-                class="mt-6 w-full py-2.5 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/30 text-xs font-semibold text-violet-300 transition-all tap-scale touch-target flex items-center justify-center gap-1.5"
+                v-if="profileImageUrl"
+                type="button"
+                class="pf-row pf-row-btn pf-danger"
+                :disabled="isUploadingAvatar || isDeletingAvatar"
+                @click="handleDeleteAvatar"
               >
-                ✏️ แก้ไขชื่อโปรไฟล์
+                <svg class="pf-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+                <span class="pf-t">ลบรูปโปรไฟล์</span>
               </button>
             </div>
+          </section>
+        </div>
 
-            <!-- Account Info Card -->
-            <div class="lg:col-span-2 section-card">
-              <div class="px-5 py-4 border-b border-gray-800/60 flex items-center justify-between gap-3 flex-wrap">
-                <div>
-                  <h3 class="text-base font-semibold text-white">ข้อมูลบัญชี</h3>
-                  <p class="text-xs text-gray-500 mt-0.5">ข้อมูลหลักของบัญชีผู้ใช้</p>
+        <!-- RIGHT -->
+        <div class="pf-col">
+          <!-- Notifications matrix -->
+          <section>
+            <div class="pf-sec-h"><h2>การแจ้งเตือน</h2></div>
+            <div class="pf-list">
+              <div v-if="isEmailLoading || isLineLoading" class="pf-loading pf-loading-sm">
+                <span class="pf-spin"></span><span>กำลังตรวจสอบ...</span>
+              </div>
+              <template v-else>
+                <div class="pf-matrix" role="group" aria-label="ตารางการแจ้งเตือน">
+                  <div class="pf-hd pf-hd-first"></div>
+                  <div class="pf-hd">LINE</div>
+                  <div class="pf-hd">อีเมล</div>
+
+                  <template v-for="row in notifyRows" :key="row.key">
+                    <div class="pf-lbl">{{ row.label }}<small>{{ row.hint }}</small></div>
+
+                    <div class="pf-cell">
+                      <button
+                        v-if="row.line"
+                        type="button"
+                        role="checkbox"
+                        class="pf-chk"
+                        :aria-checked="row.line.get()"
+                        :aria-label="`${row.label} ทาง LINE`"
+                        :disabled="!lineStatus.connected"
+                        :title="lineStatus.connected ? '' : 'เชื่อมต่อ LINE ก่อน'"
+                        @click="row.line.set(!row.line.get())"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg>
+                      </button>
+                      <span v-else class="pf-na" title="ช่องทางนี้ยังไม่รองรับ">–</span>
+                    </div>
+
+                    <div class="pf-cell">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        class="pf-chk"
+                        :aria-checked="row.email.get()"
+                        :aria-label="`${row.label} ทางอีเมล`"
+                        :disabled="!isEmailConfigured"
+                        :title="isEmailConfigured ? '' : 'ยังไม่ได้ตั้งค่า SMTP ของเซิร์ฟเวอร์'"
+                        @click="row.email.set(!row.email.get())"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg>
+                      </button>
+                    </div>
+                  </template>
                 </div>
-                <div class="flex items-center gap-2">
-                  <button
-                    @click="openEditProfileModal"
-                    class="px-3 py-1.5 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/30 text-xs font-semibold text-violet-300 transition-all tap-scale touch-target flex items-center gap-1"
-                  >
-                    ✏️ แก้ไขข้อมูล
+
+                <p class="pf-note">LINE แจ้งงานและกิจกรรมเป็นชุดเดียวกัน (เมื่อมีการเพิ่มหรือแก้ไข) ส่วนอีเมลแจ้งเตือนก่อนถึงกำหนด</p>
+
+                <div class="pf-opts">
+                  <div class="pf-row pf-row-flush">
+                    <span class="pf-t">ส่งอีเมลแจ้งเตือน</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      class="pf-sw"
+                      :aria-checked="emailPrefs.enabled"
+                      aria-label="เปิดการแจ้งเตือนทางอีเมล"
+                      :disabled="!isEmailConfigured"
+                      @click="emailPrefs.enabled = !emailPrefs.enabled"
+                    ></button>
+                  </div>
+                  <div class="pf-row pf-row-flush">
+                    <span class="pf-t">เตือนก่อนคาบเรียน</span>
+                    <select v-model.number="classReminderMinutes" class="pf-input" aria-label="เตือนก่อนคาบเรียน">
+                      <option :value="5">5 นาที</option>
+                      <option :value="10">10 นาที</option>
+                      <option :value="15">15 นาที</option>
+                      <option :value="30">30 นาที</option>
+                      <option :value="60">1 ชั่วโมง</option>
+                    </select>
+                  </div>
+                  <div class="pf-row pf-row-flush">
+                    <span class="pf-t">ส่งอีเมลไปที่</span>
+                    <input
+                      v-model="emailPrefs.recipientEmail"
+                      type="email"
+                      class="pf-input pf-input-email"
+                      :placeholder="currentUser?.email || 'your_email@gmail.com'"
+                      aria-label="อีเมลปลายทาง"
+                    >
+                  </div>
+                </div>
+
+                <div class="pf-actions">
+                  <button type="button" class="pf-btn" :disabled="isTestingEmail || isTestingLine" @click="handleSendNotificationTest">
+                    {{ (isTestingEmail || isTestingLine) ? 'กำลังส่ง...' : 'ส่งข้อความทดสอบ' }}
                   </button>
-                  <button
-                    @click="openChangePasswordModal"
-                    class="px-3 py-1.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700/60 text-xs font-semibold text-gray-300 hover:text-white transition-all tap-scale touch-target flex items-center gap-1"
-                  >
-                    🔑 {{ userHasPassword ? 'เปลี่ยนรหัสผ่าน' : 'ตั้งรหัสผ่าน' }}
+                  <button type="button" class="pf-btn pf-btn-pri" :disabled="isSavingEmail || isSavingLine" @click="handleSaveNotifications">
+                    {{ (isSavingEmail || isSavingLine) ? 'กำลังบันทึก...' : 'บันทึก' }}
                   </button>
                 </div>
-              </div>
-              <div class="divide-y divide-gray-800/50">
-                <div
-                  v-for="row in importantProfileRows"
-                  :key="row.key"
-                  class="flex items-start gap-4 px-5 py-3 hover:bg-gray-800/20 transition-all"
-                >
-                  <span class="text-xs text-gray-500 uppercase tracking-wide font-medium w-28 shrink-0 pt-0.5">{{ row.key }}</span>
-                  <span class="text-sm text-gray-300 break-all flex-1">{{ row.value }}</span>
-                </div>
-              </div>
+              </template>
             </div>
           </section>
 
-          <!-- App Modules Customization Section -->
-          <section id="modules" class="section-card">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-gray-800/60">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-violet-500/15 flex items-center justify-center text-xl shrink-0">✨</div>
-                <div>
-                  <h3 class="text-base font-semibold text-white">จัดการฟังก์ชันการใช้งาน (App Modules)</h3>
-                  <p class="text-xs text-gray-500 mt-0.5">เปิดหรือปิดโมดูลที่คุณต้องการใช้งาน เมนูและแดชบอร์ดจะปรับให้พอดีกับความต้องการ</p>
-                </div>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  @click="handleEnableAllModules"
-                  class="text-xs font-semibold px-3 py-1.5 rounded-xl transition-all tap-scale flex items-center gap-1"
-                  style="background: rgba(59,78,240,0.15); border: 1px solid rgba(59,78,240,0.35); color: #818cf8;"
-                >
-                  <span>✓</span>
-                  <span>เปิดทั้งหมด</span>
-                </button>
-                <button
-                  type="button"
-                  @click="handleEnableOnlyCashflow"
-                  class="text-xs font-semibold px-3 py-1.5 rounded-xl transition-all tap-scale flex items-center gap-1"
-                  style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #94a3b8;"
-                >
-                  <span>⚡</span>
-                  <span>เฉพาะการเงิน</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="p-5">
-              <div class="flex items-center justify-between mb-4 pb-2 border-b border-gray-800/40">
-                <span class="text-xs font-semibold text-gray-400">
-                  สถานะ: เปิดใช้งาน <span class="text-violet-400 font-bold">{{ enabledModules.length }}</span> จาก {{ allModules.length }} ฟังก์ชัน
-                </span>
-                <span class="text-[11px] text-gray-500">
-                  การเปลี่ยนสวิตช์มีผลทันทีต่อแถบเมนูและหน้าจอทั้งหมด
-                </span>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <div
-                  v-for="mod in allModules"
-                  :key="mod.id"
-                  @click="handleToggleModule(mod.id, mod.shortLabel)"
-                  class="p-4 rounded-2xl border transition-all duration-200 flex items-center justify-between gap-4 cursor-pointer tap-scale select-none"
-                  :style="isModuleEnabled(mod.id)
-                    ? 'background: rgba(59, 78, 240, 0.08); border-color: rgba(59, 78, 240, 0.35); box-shadow: 0 4px 20px -4px rgba(59, 78, 240, 0.12);'
-                    : 'background: rgba(255, 255, 255, 0.02); border-color: rgba(255, 255, 255, 0.08); opacity: 0.55;'"
-                >
-                  <div class="flex items-start gap-3.5 min-w-0">
-                    <span class="text-2xl shrink-0 mt-0.5">{{ mod.icon }}</span>
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-2 flex-wrap">
-                        <h4 class="text-sm font-bold text-white">{{ mod.label }}</h4>
-                        <span
-                          class="text-[10px] px-2 py-0.5 rounded-full font-semibold transition-colors"
-                          :style="isModuleEnabled(mod.id)
-                            ? 'background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3);'
-                            : 'background: rgba(100,116,139,0.2); color: #94a3b8; border: 1px solid rgba(100,116,139,0.3);'"
-                        >
-                          {{ isModuleEnabled(mod.id) ? 'เปิดใช้งาน' : 'ปิดอยู่' }}
-                        </span>
-                      </div>
-                      <p class="text-xs text-gray-400 mt-1 leading-relaxed">{{ mod.description }}</p>
-                    </div>
-                  </div>
-
-                  <!-- Pixel-Perfect iOS Switch Toggle -->
-                  <div
-                    role="switch"
-                    :aria-checked="isModuleEnabled(mod.id)"
-                    class="shrink-0 flex items-center transition-all duration-300 rounded-full"
-                    :style="{
-                      width: '46px',
-                      height: '26px',
-                      padding: '3px',
-                      backgroundColor: isModuleEnabled(mod.id) ? 'var(--brand, #3b4ef0)' : '#334155',
-                      boxShadow: isModuleEnabled(mod.id) ? '0 0 14px rgba(59, 78, 240, 0.45)' : 'none'
-                    }"
-                  >
-                    <div
-                      class="rounded-full bg-white transition-transform duration-300 pointer-events-none shadow-md"
-                      :style="{
-                        width: '20px',
-                        height: '20px',
-                        transform: isModuleEnabled(mod.id) ? 'translateX(20px)' : 'translateX(0px)'
-                      }"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- LINE Integration -->
-          <section class="section-card">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-gray-800/60">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-green-500/15 flex items-center justify-center text-xl shrink-0">💬</div>
-                <div>
-                  <h3 class="text-base font-semibold text-white">LINE Integration</h3>
-                  <p class="text-xs text-gray-500 mt-0.5">ผูก LINE เพื่อรับแจ้งเตือนเมื่อเพิ่มหรือแก้ไขงาน/กิจกรรม</p>
-                </div>
-              </div>
-              <span
-                class="inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold shrink-0"
-                :class="lineStatusBadgeClass"
+          <!-- Connections -->
+          <section>
+            <div class="pf-sec-h"><h2>การเชื่อมต่อ</h2></div>
+            <div class="pf-list">
+              <!-- LINE -->
+              <button
+                type="button"
+                class="pf-row pf-row-btn"
+                :aria-expanded="openPanel === 'line'"
+                @click="togglePanel('line')"
               >
-                {{ lineStatusLabel }}
-              </span>
-            </div>
-
-            <div class="p-5">
-              <div v-if="isLineLoading" class="flex items-center gap-2 text-sm text-gray-400 py-4">
-                <span class="inline-block w-4 h-4 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin"></span>
-                กำลังตรวจสอบการเชื่อมต่อ LINE...
-              </div>
-
-              <div v-else class="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                <!-- Left: Status + Easy connect -->
-                <div class="space-y-4">
-                  <!-- Status info -->
-                  <div class="grid grid-cols-3 gap-3">
-                    <div class="col-span-2 border border-gray-800/70 rounded-xl p-3">
-                      <p class="text-[11px] text-gray-500 uppercase tracking-wide">LINE User ID</p>
-                      <p class="text-xs text-gray-300 break-all mt-1">{{ lineStatus.lineUserId || '—' }}</p>
-                    </div>
-                    <div class="border border-gray-800/70 rounded-xl p-3">
-                      <p class="text-[11px] text-gray-500 uppercase tracking-wide">แจ้งเตือน</p>
-                      <p class="text-xs mt-1 font-semibold" :class="lineStatus.notificationsEnabled && lineStatus.connected ? 'text-emerald-400' : 'text-gray-400'">
-                        {{ lineStatus.connected ? (lineStatus.notificationsEnabled ? 'เปิด' : 'ปิด') : '—' }}
-                      </p>
+                <span class="pf-dot" :class="lineStatus.connected ? 'pf-dot-on' : 'pf-dot-off'"></span>
+                <span class="pf-t">LINE<small>{{ lineStatus.connected ? lineStatusLabel : 'รับแจ้งเตือนผ่าน LINE' }}</small></span>
+                <span class="pf-st">{{ isLineLoading ? 'กำลังตรวจสอบ...' : (lineStatus.connected ? 'เชื่อมต่อแล้ว' : 'ยังไม่เชื่อมต่อ') }}</span>
+                <svg class="pf-chev" :class="{ 'pf-chev-open': openPanel === 'line' }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              </button>
+              <div v-if="openPanel === 'line'" class="pf-panel">
+                <template v-if="lineStatus.connected">
+                  <div class="pf-kv"><span>LINE User ID</span><code>{{ lineStatus.lineUserId.substring(0, 8) }}…</code></div>
+                  <div class="pf-panel-actions">
+                    <button type="button" class="pf-btn" :disabled="isLineLoading" @click="refreshLineStatus">รีเฟรชสถานะ</button>
+                    <button type="button" class="pf-btn pf-btn-danger" :disabled="isSavingLine" @click="disconnectLine">ตัดการเชื่อมต่อ</button>
+                  </div>
+                </template>
+                <template v-else>
+                  <ol class="pf-steps">
+                    <li>กด "สร้างโค้ด"</li>
+                    <li>ส่งข้อความนั้นไปหา {{ lineBotDisplayName }}</li>
+                    <li>ระบบจะผูกบัญชีให้อัตโนมัติ</li>
+                  </ol>
+                  <div v-if="lineLinkCode" class="pf-code">
+                    <textarea :value="lineLinkCode.code" rows="2" readonly aria-label="โค้ดเชื่อมต่อ LINE"></textarea>
+                    <div class="pf-code-foot">
+                      <span>หมดอายุ {{ lineLinkCodeExpiresAtText }}</span>
+                      <button type="button" class="pf-link" @click="copyLineLinkCode">คัดลอก</button>
                     </div>
                   </div>
-
-                  <!-- Easy connect box -->
-                  <div class="rounded-xl border border-sky-500/20 bg-sky-500/8 p-4 space-y-3">
-                    <div>
-                      <p class="text-sm font-semibold text-white">เชื่อมต่อแบบง่าย</p>
-                      <p class="text-xs mt-1 leading-relaxed" style="color: var(--ink-sky);">ไม่ต้องหา LINE User ID เอง ระบบจะสร้างข้อความให้ ส่งไปหา {{ lineBotDisplayName }} ได้เลย</p>
-                    </div>
-
-                    <div class="bg-sky-500/8 border border-sky-500/15 rounded-lg p-3 space-y-1 text-xs" style="color: var(--ink-sky);">
-                      <p class="font-medium text-white">วิธีการเชื่อมต่อ</p>
-                      <p>1. กดสร้างโค้ดเชื่อมต่อด้านล่าง</p>
-                      <p>2. ส่งข้อความนั้นไปหา {{ lineBotDisplayName }}</p>
-                      <p>3. ระบบจะผูก LINE account ให้อัตโนมัติ</p>
-                    </div>
-
-                    <div class="flex flex-wrap gap-2">
-                      <a
-                        v-if="lineBotAddFriendUrl"
-                        :href="lineBotAddFriendUrl"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="px-3 py-2 rounded-xl bg-gray-800/70 hover:bg-gray-800 border border-gray-700/60 text-xs text-gray-300 hover:text-white transition-all tap-scale touch-target"
-                      >
-                        เพิ่มเพื่อน {{ lineBotDisplayName }}
-                      </a>
-
-                      <button
-                        type="button"
-                        @click="generateLineLinkCode()"
-                        :disabled="isGeneratingLineCode || isSavingLine || isTestingLine"
-                        class="px-3 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold text-white shadow-sm shadow-violet-500/20 transition-all tap-scale touch-target"
-                      >
-                        {{ isGeneratingLineCode ? 'กำลังสร้าง...' : (hasLineLinkCode ? 'สร้างโค้ดใหม่' : 'สร้างโค้ดเชื่อมต่อ') }}
-                      </button>
-
-                      <button
-                        type="button"
-                        @click="openLineForConnection"
-                        :disabled="isGeneratingLineCode || isSavingLine || isTestingLine"
-                        class="px-3 py-2 rounded-xl bg-emerald-600/80 hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold text-white transition-all tap-scale touch-target"
-                      >
-                        เปิด LINE พร้อมข้อความ
-                      </button>
-
-                      <button
-                        type="button"
-                        @click="refreshLineStatus"
-                        :disabled="isLineLoading || isGeneratingLineCode"
-                        class="px-3 py-2 rounded-xl bg-gray-800/70 hover:bg-gray-800 border border-gray-700/60 disabled:opacity-50 disabled:cursor-not-allowed text-xs text-gray-400 hover:text-white transition-all tap-scale touch-target"
-                      >
-                        ตรวจสอบสถานะ
-                      </button>
-                    </div>
-
-                    <!-- Link code display -->
-                    <div v-if="lineLinkCode" class="space-y-2">
-                      <div class="rounded-xl border border-gray-700/60 bg-gray-900/60 p-3">
-                        <p class="text-[11px] text-gray-500 uppercase tracking-wide mb-2">ข้อความที่ต้องส่งหา LINE bot</p>
-                        <textarea
-                          :value="lineLinkCode.code"
-                          rows="3"
-                          readonly
-                          class="w-full bg-gray-800/70 border border-gray-700/60 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none resize-none"
-                        ></textarea>
-                        <div class="mt-2 flex items-center justify-between gap-2">
-                          <p class="text-[11px] text-gray-500">หมดอายุ {{ lineLinkCodeExpiresAtText }}</p>
-                          <button
-                            type="button"
-                            @click="copyLineLinkCode"
-                            class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700/60 text-[11px] text-gray-300 transition-all tap-scale touch-target"
-                          >คัดลอก</button>
-                        </div>
-                      </div>
-                    </div>
+                  <div class="pf-panel-actions">
+                    <a v-if="lineBotAddFriendUrl" :href="lineBotAddFriendUrl" target="_blank" rel="noopener noreferrer" class="pf-btn">เพิ่มเพื่อน</a>
+                    <button type="button" class="pf-btn" :disabled="isGeneratingLineCode" @click="generateLineLinkCode()">
+                      {{ isGeneratingLineCode ? 'กำลังสร้าง...' : (hasLineLinkCode ? 'สร้างโค้ดใหม่' : 'สร้างโค้ด') }}
+                    </button>
+                    <button type="button" class="pf-btn pf-btn-pri" @click="openLineForConnection">เปิด LINE</button>
                   </div>
-                </div>
-
-                <!-- Right: Preferences + Manual -->
-                <div class="space-y-4">
-                  <!-- Notifications preference -->
-                  <div class="rounded-xl border border-gray-800/70 bg-gray-800/20 p-4 space-y-3">
-                    <h4 class="text-sm font-semibold text-white">การแจ้งเตือน</h4>
-                    <label class="flex items-start gap-3 p-3 border border-gray-800/60 rounded-xl bg-gray-800/30 cursor-pointer hover:bg-gray-800/50 transition-all">
-                      <input
-                        v-model="lineNotificationsEnabled"
-                        type="checkbox"
-                        class="mt-0.5 accent-violet-500"
-                      >
-                      <span class="text-xs text-gray-300 leading-relaxed">รับแจ้งเตือนใน LINE เมื่อมีการเพิ่มหรือแก้ไขงานและกิจกรรม</span>
-                    </label>
-
-                    <!-- Class Reminder Settings -->
-                    <div class="border-t border-gray-800/60 pt-3 space-y-3">
-                      <label class="flex items-start gap-3 p-3 border border-gray-800/60 rounded-xl bg-gray-800/30 cursor-pointer hover:bg-gray-800/50 transition-all">
-                        <input
-                          v-model="lineClassRemindersEnabled"
-                          type="checkbox"
-                          class="mt-0.5 accent-violet-500"
-                        >
-                        <span class="text-xs text-gray-300 leading-relaxed">รับแจ้งเตือนคาบเรียนก่อนเรียน</span>
-                      </label>
-
-                      <div v-if="lineClassRemindersEnabled" class="pl-3 space-y-2">
-                        <label class="block text-xs font-medium text-gray-400">แจ้งเตือนก่อนเรียนกี่นาที</label>
-                        <select
-                          v-model.number="lineClassReminderMinutes"
-                          class="w-full bg-gray-800/80 border border-gray-700/60 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/20 transition-all"
-                        >
-                          <option :value="5">5 นาที</option>
-                          <option :value="10">10 นาที</option>
-                          <option :value="15">15 นาที</option>
-                          <option :value="30">30 นาที</option>
-                          <option :value="60">1 ชั่วโมง</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div class="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        @click="saveLinePreferences"
-                        :disabled="!lineStatus.connected || isSavingLine || isTestingLine"
-                        class="flex-1 px-3 py-2 rounded-xl bg-violet-600/80 hover:bg-violet-600 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold text-white transition-all tap-scale touch-target"
-                      >
-                        {{ isSavingLine ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า' }}
-                      </button>
-                      <button
-                        type="button"
-                        @click="sendLineTestMessage"
-                        :disabled="!lineStatus.connected || isSavingLine || isTestingLine"
-                        class="flex-1 px-3 py-2 rounded-xl bg-gray-800/70 hover:bg-gray-800 border border-gray-700/60 disabled:opacity-50 disabled:cursor-not-allowed text-xs text-gray-300 hover:text-white transition-all tap-scale touch-target"
-                      >
-                        {{ isTestingLine ? 'กำลังส่ง...' : 'ทดสอบ' }}
-                      </button>
-                      <button
-                        type="button"
-                        @click="disconnectLine"
-                        :disabled="!lineStatus.connected || isSavingLine || isTestingLine"
-                        class="flex-1 px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 disabled:opacity-50 disabled:cursor-not-allowed text-xs text-rose-400 transition-all tap-scale touch-target"
-                      >
-                        ยกเลิกการเชื่อมต่อ
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Manual connect (collapsed) -->
-                  <details class="rounded-xl border border-gray-800/70 bg-gray-800/20 overflow-hidden">
-                    <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-gray-300 hover:text-white list-none flex items-center justify-between transition-colors">
-                      <span>เชื่อมต่อแบบกรอก LINE User ID เอง</span>
-                      <span class="text-gray-500 text-xs">คลิกเพื่อขยาย</span>
-                    </summary>
-                    <form class="px-4 pb-4 space-y-3 border-t border-gray-800/60 pt-4" @submit.prevent="connectLine">
-                      <div>
-                        <label class="block text-xs font-medium text-gray-400 mb-1.5">LINE User ID</label>
-                        <input
-                          v-model="lineUserIdInput"
-                          type="text"
-                          autocomplete="off"
-                          placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                          class="w-full bg-gray-800/80 border border-gray-700/60 rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/20 transition-all"
-                        >
-                        <p class="text-[11px] text-gray-600 mt-1.5">ใช้เฉพาะกรณีที่คุณมี LINE User ID อยู่แล้ว</p>
-                      </div>
-                      <button
-                        type="submit"
-                        :disabled="isSavingLine || isTestingLine"
-                        class="w-full px-4 py-2.5 rounded-xl bg-gray-800/80 hover:bg-gray-800 border border-gray-700/60 disabled:opacity-50 disabled:cursor-not-allowed text-sm text-gray-300 hover:text-white transition-all font-medium tap-scale touch-target"
-                      >
-                        {{ isSavingLine ? 'กำลังบันทึก...' : (lineStatus.connected ? 'อัปเดตการเชื่อมต่อ' : 'เชื่อมต่อ') }}
-                      </button>
-                    </form>
-                  </details>
-                </div>
+                </template>
               </div>
-            </div>
-          </section>
 
-          <!-- Google Calendar Integration -->
-          <section class="section-card">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-gray-800/60">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-sky-500/15 flex items-center justify-center text-xl shrink-0">📅</div>
-                <div>
-                  <h3 class="text-base font-semibold text-white">Google Calendar</h3>
-                  <p class="text-xs text-gray-500 mt-0.5">ส่งกิจกรรมที่เพิ่ม/แก้ไขในแท็บกิจกรรมไปยัง Google Calendar อัตโนมัติ</p>
-                </div>
-              </div>
-              <span
-                class="inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold shrink-0"
-                :class="googleStatusBadgeClass"
+              <!-- Google Calendar -->
+              <button
+                type="button"
+                class="pf-row pf-row-btn"
+                :aria-expanded="openPanel === 'google'"
+                @click="togglePanel('google')"
               >
-                {{ googleStatusLabel }}
-              </span>
-            </div>
-
-            <div class="p-5">
-              <div v-if="isGoogleLoading" class="flex items-center gap-2 text-sm text-gray-400 py-4">
-                <span class="inline-block w-4 h-4 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin"></span>
-                กำลังตรวจสอบการเชื่อมต่อ Google Calendar...
+                <span class="pf-dot" :class="googleStatus.connected ? 'pf-dot-on' : 'pf-dot-off'"></span>
+                <span class="pf-t">Google Calendar<small>ซิงค์กิจกรรมอัตโนมัติ</small></span>
+                <span class="pf-st">{{ isGoogleLoading ? 'กำลังตรวจสอบ...' : googleStatusLabel }}</span>
+                <svg class="pf-chev" :class="{ 'pf-chev-open': openPanel === 'google' }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              </button>
+              <div v-if="openPanel === 'google'" class="pf-panel">
+                <template v-if="googleStatus.connected">
+                  <p class="pf-panel-text">กิจกรรมใหม่จะถูกซิงค์ไปยัง Google Calendar อัตโนมัติ</p>
+                  <div class="pf-panel-actions">
+                    <button type="button" class="pf-btn" :disabled="isGoogleLoading" @click="refreshGoogleStatus">รีเฟรชสถานะ</button>
+                    <button type="button" class="pf-btn" :disabled="isSyncingAllGoogle" @click="syncAllEvents">
+                      {{ isSyncingAllGoogle ? 'กำลังซิงค์...' : 'ซิงค์ย้อนหลัง' }}
+                    </button>
+                    <button type="button" class="pf-btn pf-btn-danger" :disabled="isDisconnectingGoogle" @click="disconnectGoogle">ตัดการเชื่อมต่อ</button>
+                  </div>
+                </template>
+                <template v-else>
+                  <p class="pf-panel-text">เชื่อมต่อเพื่อซิงค์กิจกรรมไปยัง Google Calendar</p>
+                  <div class="pf-panel-actions">
+                    <a href="/api/google/auth" class="pf-btn pf-btn-pri">เชื่อมต่อ Google</a>
+                  </div>
+                </template>
               </div>
 
-              <div v-else class="flex flex-wrap items-center gap-2">
-                <a
-                  v-if="!googleStatus.connected"
-                  href="/api/google/auth"
-                  class="px-3 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-xs font-semibold text-white shadow-sm shadow-violet-500/20 transition-all tap-scale touch-target"
-                >
-                  เชื่อมต่อ Google Calendar
-                </a>
-                <button
-                  v-else
-                  type="button"
-                  @click="disconnectGoogle"
-                  :disabled="isDisconnectingGoogle"
-                  class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 disabled:opacity-50 disabled:cursor-not-allowed text-xs text-rose-400 transition-all tap-scale touch-target"
-                >
-                  {{ isDisconnectingGoogle ? 'กำลังยกเลิก...' : 'ยกเลิกการเชื่อมต่อ' }}
-                </button>
-                <button
-                  v-if="googleStatus.connected"
-                  type="button"
-                  @click="syncAllEvents"
-                  :disabled="isSyncingAllGoogle"
-                  class="px-3 py-2 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/25 disabled:opacity-50 disabled:cursor-not-allowed text-xs text-violet-300 transition-all tap-scale touch-target"
-                >
-                  {{ isSyncingAllGoogle ? 'กำลังซิงค์...' : 'ซิงค์กิจกรรมย้อนหลัง' }}
-                </button>
-                <button
-                  type="button"
-                  @click="refreshGoogleStatus"
-                  :disabled="isGoogleLoading"
-                  class="px-3 py-2 rounded-xl bg-gray-800/70 hover:bg-gray-800 border border-gray-700/60 disabled:opacity-50 disabled:cursor-not-allowed text-xs text-gray-400 hover:text-white transition-all tap-scale touch-target"
-                >
-                  ตรวจสอบสถานะ
-                </button>
+              <!-- Email (read-only status) -->
+              <div class="pf-row">
+                <span class="pf-dot" :class="isEmailConfigured ? 'pf-dot-on' : 'pf-dot-off'"></span>
+                <span class="pf-t">อีเมล (Gmail)<small>{{ emailStatus.smtpUserMasked || 'ยังไม่ได้ตั้งค่า' }}</small></span>
+                <span class="pf-st">{{ emailStatusLabel }}</span>
               </div>
             </div>
           </section>
-
-          <!-- Email Notification (Gmail SMTP) Section -->
-          <section class="section-card">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-gray-800/60">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-rose-500/15 flex items-center justify-center text-xl shrink-0">✉️</div>
-                <div>
-                  <h3 class="text-base font-semibold text-white">Email Notification (Gmail SMTP)</h3>
-                  <p class="text-xs text-gray-500 mt-0.5">ส่งการแจ้งเตือนตารางเรียน กิจกรรม งาน/การบ้าน และบิลประจำ ผ่าน Gmail SMTP (App Passwords)</p>
-                </div>
-              </div>
-              <span
-                class="inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold shrink-0"
-                :class="emailStatusBadgeClass"
-              >
-                {{ emailStatusLabel }}
-              </span>
-            </div>
-
-            <div class="p-5">
-              <div v-if="isEmailLoading" class="flex items-center gap-2 text-sm text-gray-400 py-4">
-                <span class="inline-block w-4 h-4 border-2 border-violet-400/30 border-t-violet-400 rounded-full animate-spin"></span>
-                กำลังตรวจสอบสถานะ SMTP...
-              </div>
-
-              <div v-else class="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                <!-- Left: Status & Recipient Configuration -->
-                <div class="space-y-4">
-                  <!-- Status info -->
-                  <div class="grid grid-cols-3 gap-3">
-                    <div class="col-span-2 border border-gray-800/70 rounded-xl p-3">
-                      <p class="text-[11px] text-gray-500 uppercase tracking-wide">Gmail Sender</p>
-                      <p class="text-xs text-gray-300 break-all mt-1 font-mono">{{ emailStatus.smtpUserMasked || 'ยังไม่ได้ตั้งค่าใน .env' }}</p>
-                    </div>
-                    <div class="border border-gray-800/70 rounded-xl p-3">
-                      <p class="text-[11px] text-gray-500 uppercase tracking-wide">สถานะส่ง</p>
-                      <p class="text-xs mt-1 font-semibold" :class="emailPrefs.enabled && isEmailConfigured ? 'text-emerald-400' : 'text-gray-400'">
-                        {{ isEmailConfigured ? (emailPrefs.enabled ? 'เปิดใช้งาน' : 'ปิดอยู่') : 'ยังไม่พร้อม' }}
-                      </p>
-                    </div>
-                  </div>
-
-                  <!-- Recipient Email -->
-                  <div class="rounded-xl border border-gray-800/70 bg-gray-800/20 p-4 space-y-3">
-                    <h4 class="text-sm font-semibold text-white">อีเมลผู้รับการแจ้งเตือน</h4>
-                    <div>
-                      <label class="block text-xs font-medium text-gray-400 mb-1.5">ส่งไปยังอีเมล</label>
-                      <input
-                        v-model="emailPrefs.recipientEmail"
-                        type="email"
-                        :placeholder="currentUser?.email || 'your_email@gmail.com'"
-                        class="w-full bg-gray-800/80 border border-gray-700/60 rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/20 transition-all"
-                      >
-                      <p class="text-[11px] text-gray-500 mt-1.5">หากเว้นว่างไว้ ระบบจะส่งไปยังอีเมลบัญชีของคุณ ({{ currentUser?.email || '-' }})</p>
-                    </div>
-
-                    <!-- Master Switch -->
-                    <label class="flex items-start gap-3 p-3 border border-gray-800/60 rounded-xl bg-gray-800/30 cursor-pointer hover:bg-gray-800/50 transition-all">
-                      <input
-                        v-model="emailPrefs.enabled"
-                        type="checkbox"
-                        class="mt-0.5 accent-violet-500"
-                      >
-                      <span class="text-xs text-gray-300 leading-relaxed font-medium">เปิดรับการแจ้งเตือนทาง Email</span>
-                    </label>
-                  </div>
-                </div>
-
-                <!-- Right: Category Toggles & Custom SMTP / Test -->
-                <div class="space-y-4">
-                  <div class="rounded-xl border border-gray-800/70 bg-gray-800/20 p-4 space-y-3">
-                    <h4 class="text-sm font-semibold text-white">หมวดหมู่ที่ต้องการรับแจ้งเตือน</h4>
-
-                    <div class="space-y-2">
-                      <!-- Class Schedule -->
-                      <label class="flex items-start gap-3 p-2.5 border border-gray-800/60 rounded-xl bg-gray-800/30 cursor-pointer hover:bg-gray-800/50 transition-all">
-                        <input
-                          v-model="emailPrefs.classReminders"
-                          type="checkbox"
-                          class="mt-0.5 accent-violet-500"
-                        >
-                        <div class="flex-1">
-                          <span class="text-xs text-gray-200 font-medium">📚 ตารางเรียน (Class Schedule)</span>
-                          <p class="text-[11px] text-gray-500 mt-0.5">แจ้งเตือนก่อนคาบเรียนเริ่ม</p>
-                        </div>
-                      </label>
-
-                      <div v-if="emailPrefs.classReminders" class="pl-4 pr-1 py-1">
-                        <div class="flex items-center justify-between gap-3">
-                          <span class="text-xs text-gray-400">เตือนล่วงหน้า:</span>
-                          <select
-                            v-model.number="emailPrefs.classReminderMinutes"
-                            class="bg-gray-800 border border-gray-700/60 rounded-lg px-2.5 py-1 text-xs text-white outline-none"
-                          >
-                            <option :value="5">5 นาที</option>
-                            <option :value="10">10 นาที</option>
-                            <option :value="15">15 นาที</option>
-                            <option :value="30">30 นาที</option>
-                            <option :value="60">1 ชั่วโมง</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <!-- Events / Activities -->
-                      <label class="flex items-start gap-3 p-2.5 border border-gray-800/60 rounded-xl bg-gray-800/30 cursor-pointer hover:bg-gray-800/50 transition-all">
-                        <input
-                          v-model="emailPrefs.eventReminders"
-                          type="checkbox"
-                          class="mt-0.5 accent-violet-500"
-                        >
-                        <div class="flex-1">
-                          <span class="text-xs text-gray-200 font-medium">📅 กิจกรรม (Activities & Events)</span>
-                          <p class="text-[11px] text-gray-500 mt-0.5">แจ้งเตือนกิจกรรมตามเวลาที่ตั้งไว้ล่วงหน้า</p>
-                        </div>
-                      </label>
-
-                      <!-- Tasks / Todos -->
-                      <label class="flex items-start gap-3 p-2.5 border border-gray-800/60 rounded-xl bg-gray-800/30 cursor-pointer hover:bg-gray-800/50 transition-all">
-                        <input
-                          v-model="emailPrefs.taskReminders"
-                          type="checkbox"
-                          class="mt-0.5 accent-violet-500"
-                        >
-                        <div class="flex-1">
-                          <span class="text-xs text-gray-200 font-medium">✅ งานและการบ้าน (Tasks & Todos)</span>
-                          <p class="text-[11px] text-gray-500 mt-0.5">แจ้งเตือนงานใกล้ครบกำหนดส่ง (Deadline)</p>
-                        </div>
-                      </label>
-
-                      <!-- Recurring Bills -->
-                      <label class="flex items-start gap-3 p-2.5 border border-gray-800/60 rounded-xl bg-gray-800/30 cursor-pointer hover:bg-gray-800/50 transition-all">
-                        <input
-                          v-model="emailPrefs.billReminders"
-                          type="checkbox"
-                          class="mt-0.5 accent-violet-500"
-                        >
-                        <div class="flex-1">
-                          <span class="text-xs text-gray-200 font-medium">💳 บิลและรายจ่ายประจำ (Recurring Bills)</span>
-                          <p class="text-[11px] text-gray-500 mt-0.5">แจ้งเตือนบิลที่ใกล้ถึงรอบชำระประจำเดือน</p>
-                        </div>
-                      </label>
-
-                      <!-- Reminder Notes -->
-                      <label class="flex items-start gap-3 p-2.5 border border-gray-800/60 rounded-xl bg-gray-800/30 cursor-pointer hover:bg-gray-800/50 transition-all">
-                        <input
-                          v-model="emailPrefs.noteReminders"
-                          type="checkbox"
-                          class="mt-0.5 accent-violet-500"
-                        >
-                        <div class="flex-1">
-                          <span class="text-xs text-gray-200 font-medium">🔔 Note เตือนความจำ (Reminder Notes)</span>
-                          <p class="text-[11px] text-gray-500 mt-0.5">แจ้ง Note เมื่อถึงวันและเวลาที่กำหนด</p>
-                        </div>
-                      </label>
-                    </div>
-
-
-
-                    <div class="flex flex-wrap gap-2 pt-2">
-                      <button
-                        type="button"
-                        @click="handleSaveEmailSettings"
-                        :disabled="isSavingEmail || isTestingEmail"
-                        class="flex-1 px-3 py-2 rounded-xl bg-violet-600/80 hover:bg-violet-600 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold text-white transition-all tap-scale touch-target"
-                      >
-                        {{ isSavingEmail ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า' }}
-                      </button>
-                      <button
-                        type="button"
-                        @click="handleSendEmailTest"
-                        :disabled="isSavingEmail || isTestingEmail"
-                        class="flex-1 px-3 py-2 rounded-xl bg-gray-800/70 hover:bg-gray-800 border border-gray-700/60 disabled:opacity-50 disabled:cursor-not-allowed text-xs text-gray-300 hover:text-white transition-all tap-scale touch-target"
-                      >
-                        {{ isTestingEmail ? 'กำลังส่งทดสอบ...' : '📧 ส่งอีเมลทดสอบ' }}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        </template>
-      </template>
+        </div>
+      </div>
+    </div>
 
     <!-- Edit Profile Modal -->
     <Teleport to="body">
@@ -1702,15 +671,6 @@ const emailStatusLabel = computed(() => {
   return 'ยังไม่ตั้งค่า'
 })
 
-const emailStatusBadgeClass = computed(() => {
-  if (isEmailLoading.value) return 'bg-gray-800 text-gray-400 border-gray-700'
-  if (isEmailConfigured.value) {
-    return emailPrefs.value.enabled
-      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-      : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-  }
-  return 'bg-gray-800/80 text-gray-400 border-gray-700/60'
-})
 
 const loadEmailStatus = async () => {
   isEmailLoading.value = true
@@ -1846,23 +806,9 @@ const getProfileValue = (...values: unknown[]) => {
   return typeof matchedValue === 'string' ? matchedValue.trim() : ''
 }
 
-const getFallbackNamePart = (index: number) => {
-  const [first = '', ...rest] = displayName.value.split(' ').filter(Boolean)
-  return index === 0 ? first : rest.join(' ')
-}
-
-const firstName = computed(() => getFallbackNamePart(0) || '-')
-const lastName = computed(() => getFallbackNamePart(1) || '-')
 const displayName = computed<string>(() => getProfileValue(currentUser.value?.fullName) || currentUser.value?.email?.split('@')[0] || '')
 const avatarFallback = computed(() => displayName.value.trim().charAt(0).toUpperCase() || 'U')
 
-const importantProfileRows = computed(() => [
-  { key: 'ชื่อ', value: firstName.value },
-  { key: 'นามสกุล', value: lastName.value },
-  { key: 'ชื่อที่แสดง', value: displayName.value || '-' },
-  { key: 'อีเมล', value: currentUser.value?.email || '-' },
-  { key: 'รหัสผ่าน', value: userHasPassword.value ? '•••••••• (ตั้งค่าแล้ว)' : 'ยังไม่ได้ตั้งรหัสผ่าน (เข้าด้วย Social Login)' },
-])
 
 const lineStatusLabel = computed(() => {
   if (!lineStatus.value.connected) return 'ยังไม่ได้เชื่อมต่อ'
@@ -1872,18 +818,9 @@ const lineStatusLabel = computed(() => {
   return parts.length > 0 ? `เชื่อมต่อแล้ว · ${parts.join(' + ')}` : 'เชื่อมต่อแล้ว · ปิดการแจ้งเตือน'
 })
 
-const lineStatusBadgeClass = computed(() => {
-  if (!lineStatus.value.connected) return 'border-gray-700 bg-gray-800/40 text-gray-400'
-  return lineStatus.value.notificationsEnabled
-    ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
-    : 'border-amber-500/30 bg-amber-500/15 text-amber-300'
-})
 
 const googleStatusLabel = computed(() => googleStatus.value.connected ? 'เชื่อมต่อแล้ว' : 'ยังไม่ได้เชื่อมต่อ')
 
-const googleStatusBadgeClass = computed(() => googleStatus.value.connected
-  ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
-  : 'border-gray-700 bg-gray-800/40 text-gray-400')
 
 const lineLinkCodeExpiresAtText = computed(() => lineLinkCode.value?.expiresAt ? new Date(lineLinkCode.value.expiresAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) : '-')
 const hasLineLinkCode = computed(() => Boolean(lineLinkCode.value?.code))
@@ -2205,4 +1142,176 @@ const loadProfile = async () => {
 
 onMounted(() => { loadProfile(); loadLineStatus(); loadGoogleStatus(); loadEmailStatus(); consumeGoogleRedirectStatus() })
 onBeforeUnmount(() => { stopLineStatusPolling() })
+
+// --- Redesigned layout helpers -------------------------------------------
+const MODULE_ICON_PATHS: Record<string, string> = {
+  cashflow: '<path d="M4 7h16v11H4zM4 11h16M15 15h2"/>',
+  'study-schedule': '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  todos: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="m9 12 2 2 4-4"/>',
+  tasks: '<path d="m5 12 4 4 10-10"/>',
+  events: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  notes: '<path d="M5 4h10l4 4v12H5zM9 12h6M9 16h4"/>',
+}
+const moduleIconPath = (id: string) => MODULE_ICON_PATHS[id] || '<circle cx="12" cy="12" r="8"/>'
+
+const openPanel = ref<'line' | 'google' | null>(null)
+const togglePanel = (panel: 'line' | 'google') => {
+  openPanel.value = openPanel.value === panel ? null : panel
+}
+
+// One reminder-time select drives both channels.
+const classReminderMinutes = computed({
+  get: () => emailPrefs.value.classReminderMinutes,
+  set: (minutes: number) => {
+    emailPrefs.value.classReminderMinutes = minutes
+    lineClassReminderMinutes.value = minutes
+  },
+})
+
+type NotifyRow = {
+  key: string
+  label: string
+  hint: string
+  line: { get: () => boolean, set: (v: boolean) => void } | null
+  email: { get: () => boolean, set: (v: boolean) => void }
+}
+
+// LINE only has two flags: class reminders, and "task/event changed" (shared by both rows).
+const lineChangeFlag = {
+  get: () => lineNotificationsEnabled.value,
+  set: (v: boolean) => { lineNotificationsEnabled.value = v },
+}
+const notifyRows = computed<NotifyRow[]>(() => [
+  { key: 'class', label: 'คาบเรียน', hint: 'เตือนก่อนเริ่มคาบ',
+    line: { get: () => lineClassRemindersEnabled.value, set: (v) => { lineClassRemindersEnabled.value = v } },
+    email: { get: () => emailPrefs.value.classReminders, set: (v) => { emailPrefs.value.classReminders = v } } },
+  { key: 'event', label: 'กิจกรรม', hint: 'ตามเวลาที่ตั้ง',
+    line: lineChangeFlag,
+    email: { get: () => emailPrefs.value.eventReminders, set: (v) => { emailPrefs.value.eventReminders = v } } },
+  { key: 'task', label: 'งาน/การบ้าน', hint: 'ใกล้ครบกำหนด',
+    line: lineChangeFlag,
+    email: { get: () => emailPrefs.value.taskReminders, set: (v) => { emailPrefs.value.taskReminders = v } } },
+  { key: 'bill', label: 'บิลประจำ', hint: 'รายเดือน', line: null,
+    email: { get: () => emailPrefs.value.billReminders, set: (v) => { emailPrefs.value.billReminders = v } } },
+  { key: 'note', label: 'โน้ตเตือนความจำ', hint: 'ตามวันเวลาที่ตั้ง', line: null,
+    email: { get: () => emailPrefs.value.noteReminders, set: (v) => { emailPrefs.value.noteReminders = v } } },
+])
+
+const handleSaveNotifications = async () => {
+  await Promise.all([
+    handleSaveEmailSettings(),
+    lineStatus.value.connected ? saveLinePreferences() : Promise.resolve(),
+  ])
+}
+
+const handleSendNotificationTest = async () => {
+  const tasks: Promise<unknown>[] = []
+  if (lineStatus.value.connected) tasks.push(sendLineTestMessage())
+  if (isEmailConfigured.value) tasks.push(handleSendEmailTest())
+  if (!tasks.length) {
+    toastWarning('ยังไม่มีช่องทางที่พร้อมส่ง กรุณาเชื่อมต่อ LINE หรือตั้งค่าอีเมลก่อน')
+    return
+  }
+  await Promise.all(tasks)
+}
 </script>
+
+<style scoped>
+.pf-page{max-width:64rem;margin:0 auto;padding:1.25rem 1rem 4rem}
+@media(min-width:768px){.pf-page{padding:2rem 2rem 4rem}}
+.hidden{display:none}
+
+/* identity */
+.pf-me{display:flex;align-items:center;gap:.875rem;padding:1rem;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:1rem;box-shadow:var(--shadow-md)}
+.pf-avatar{position:relative;width:3.5rem;height:3.5rem;min-width:3.5rem;min-height:3.5rem;padding:0;border-radius:.9rem;background:var(--brand-soft);color:var(--brand-ink);border:1px solid var(--brand-border);display:grid;place-items:center;font-weight:700;font-size:1.35rem;flex:none;overflow:visible;cursor:pointer}
+.pf-avatar img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;border-radius:inherit}
+.pf-avatar-cam{position:absolute;right:-5px;bottom:-5px;width:1.35rem;height:1.35rem;border-radius:.45rem;background:var(--brand);color:var(--brand-on);display:grid;place-items:center;border:2px solid var(--bg-card)}
+.pf-avatar-busy{position:absolute;inset:0;border-radius:inherit;background:rgba(0,0,0,.45);display:grid;place-items:center}
+.pf-me-text{flex:1;min-width:0;text-align:left;cursor:pointer}
+.pf-me-text h1{font-size:1.05rem;font-weight:700;color:var(--text-primary)}
+.pf-me-text p{font-size:.8rem;color:var(--text-secondary);overflow-wrap:anywhere}
+.pf-chev{color:var(--text-muted);flex:none;transition:transform .15s}
+.pf-chev-open{transform:rotate(90deg)}
+
+.pf-error{margin-top:1rem;padding:.75rem 1rem;border-radius:.75rem;font-size:.85rem;color:var(--ink-amber);background:rgba(147,112,61,.1);border:1px solid rgba(147,112,61,.3)}
+.pf-loading{display:flex;align-items:center;justify-content:center;gap:.6rem;padding:4rem 0;color:var(--text-muted);font-size:.9rem}
+.pf-loading-sm{padding:2rem 0}
+.pf-spin{width:1.1rem;height:1.1rem;border-radius:50%;border:2px solid var(--border-default);border-top-color:var(--brand);animation:pf-rot .8s linear infinite;display:inline-block}
+@keyframes pf-rot{to{transform:rotate(360deg)}}
+
+/* layout */
+.pf-grid{display:grid;gap:1.75rem;margin-top:1.5rem}
+@media(min-width:900px){.pf-grid{grid-template-columns:1fr 1.15fr;align-items:start}}
+.pf-col{display:grid;gap:1.75rem}
+
+/* sections / lists */
+.pf-sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 .25rem .5rem}
+.pf-sec-h h2{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.pf-meta{font-family:var(--font-mono);font-size:.75rem;color:var(--text-muted)}
+.pf-list{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:1rem;box-shadow:var(--shadow-md);overflow:hidden}
+.pf-row{display:flex;align-items:center;gap:.75rem;padding:.8rem 1rem;min-height:3.25rem;width:100%;text-align:left;color:var(--text-primary)}
+.pf-row+.pf-row,.pf-row+.pf-panel,.pf-panel+.pf-row{border-top:1px solid var(--border-subtle)}
+.pf-row-btn{cursor:pointer;transition:background .15s}
+.pf-row-btn:hover{background:var(--bg-hover)}
+.pf-row-btn:disabled{opacity:.5;cursor:default}
+.pf-row-flush{padding-left:0;padding-right:0}
+.pf-ic{width:1.25rem;height:1.25rem;color:var(--text-secondary);flex:none}
+.pf-t{flex:1;min-width:0;font-size:.92rem}
+.pf-t small{display:block;font-size:.75rem;color:var(--text-muted);overflow-wrap:anywhere}
+.pf-v,.pf-st{font-size:.8rem;color:var(--text-secondary);flex:none}
+.pf-dim .pf-t,.pf-dim .pf-ic{opacity:.55}
+.pf-danger{color:var(--ink-rose)}
+.pf-danger .pf-ic{color:inherit}
+.pf-foot{display:flex;gap:1rem;margin:.5rem .25rem 0}
+.pf-link{font-size:.8rem;font-weight:600;color:var(--brand-ink);cursor:pointer}
+.pf-link:hover{text-decoration:underline}
+
+/* switch + checkbox */
+.pf-sw{width:2.6rem;height:1.5rem;border-radius:99px;background:var(--border-default);padding:2px;display:flex;flex:none;cursor:pointer;transition:background .2s}
+.pf-sw::after{content:"";width:1.25rem;height:1.25rem;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s}
+.pf-sw[aria-checked="true"]{background:var(--brand)}
+.pf-sw[aria-checked="true"]::after{transform:translateX(1.1rem)}
+.pf-sw:disabled,.pf-chk:disabled{opacity:.4;cursor:not-allowed}
+.pf-chk{width:1.4rem;height:1.4rem;border-radius:.45rem;border:1.5px solid var(--border-default);background:var(--bg-card);display:grid;place-items:center;color:transparent;cursor:pointer;transition:.15s}
+.pf-chk svg{width:.9rem;height:.9rem}
+.pf-chk[aria-checked="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-on)}
+.pf-sw:focus-visible,.pf-chk:focus-visible,.pf-btn:focus-visible,.pf-me-text:focus-visible,.pf-avatar:focus-visible,.pf-row-btn:focus-visible,.pf-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* matrix */
+.pf-matrix{display:grid;grid-template-columns:1fr 4rem 4rem;align-items:center}
+.pf-matrix>*{padding:.7rem 0;border-top:1px solid var(--border-subtle)}
+.pf-matrix>.pf-hd{border-top:0;padding:.75rem 0 .5rem;font-size:.72rem;font-weight:700;letter-spacing:.04em;color:var(--text-muted);text-align:center}
+.pf-lbl{padding-left:1rem !important;font-size:.92rem;font-weight:500;color:var(--text-primary)}
+.pf-lbl small{display:block;font-weight:400;font-size:.75rem;color:var(--text-muted)}
+.pf-cell{display:grid;place-items:center}
+.pf-na{color:var(--text-muted)}
+.pf-note{padding:.6rem 1rem;font-size:.72rem;color:var(--text-muted);border-top:1px solid var(--border-subtle)}
+.pf-opts{padding:0 1rem;border-top:1px solid var(--border-subtle)}
+.pf-opts .pf-row+.pf-row{border-top:1px solid var(--border-subtle)}
+.pf-input{font:inherit;font-size:.82rem;color:var(--text-primary);background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:.6rem;padding:.4rem .6rem}
+.pf-input:focus{outline:2px solid var(--brand);outline-offset:1px}
+.pf-input-email{width:13rem;max-width:55%}
+.pf-actions{display:flex;justify-content:flex-end;gap:.5rem;padding:.75rem 1rem;border-top:1px solid var(--border-subtle);background:var(--bg-elevated)}
+
+/* buttons */
+.pf-btn{display:inline-flex;align-items:center;justify-content:center;padding:.5rem 1rem;border-radius:.65rem;font-size:.8rem;font-weight:600;border:1px solid var(--border-default);background:var(--bg-card);color:var(--text-primary);cursor:pointer;transition:background .15s}
+.pf-btn:hover{background:var(--bg-hover)}
+.pf-btn:disabled{opacity:.5;cursor:default}
+.pf-btn-pri{background:var(--brand);border-color:var(--brand);color:var(--brand-on)}
+.pf-btn-pri:hover{background:var(--brand);filter:brightness(1.08)}
+.pf-btn-danger{color:var(--ink-rose);border-color:rgba(172,77,90,.35)}
+
+/* connections */
+.pf-dot{width:.5rem;height:.5rem;border-radius:50%;flex:none}
+.pf-dot-on{background:var(--ink-emerald)}
+.pf-dot-off{border:1.5px solid var(--text-muted)}
+.pf-panel{padding:.9rem 1rem 1rem;background:var(--bg-elevated);display:grid;gap:.75rem}
+.pf-panel-text{font-size:.82rem;color:var(--text-secondary)}
+.pf-panel-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.pf-kv{display:flex;justify-content:space-between;font-size:.8rem;color:var(--text-secondary)}
+.pf-kv code{font-family:var(--font-mono);color:var(--text-primary)}
+.pf-steps{margin:0;padding-left:1.1rem;font-size:.8rem;color:var(--text-secondary);display:grid;gap:.15rem}
+.pf-code{padding:.6rem;border-radius:.65rem;border:1px solid var(--border-subtle);background:var(--bg-card)}
+.pf-code textarea{width:100%;resize:none;font-family:var(--font-mono);font-size:.75rem;color:var(--text-primary);background:transparent;border:0;outline:none}
+.pf-code-foot{display:flex;justify-content:space-between;align-items:center;font-size:.72rem;color:var(--text-muted)}
+</style>
