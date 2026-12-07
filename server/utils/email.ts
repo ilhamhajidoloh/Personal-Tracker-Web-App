@@ -1,4 +1,4 @@
-﻿import nodemailer from 'nodemailer'
+import nodemailer from 'nodemailer'
 
 export type EmailConnectionStatus = {
   configured: boolean
@@ -112,9 +112,11 @@ const dayOfWeekLabelMap: Record<string, string> = {
   sunday: 'อาทิตย์',
 }
 
+const defaultPriority = { label: 'ปานกลาง ⚡', color: '#f59e0b', bg: '#fef3c7' }
+
 const priorityLabelMap: Record<string, { label: string; color: string; bg: string }> = {
   high: { label: 'ด่วนมาก 🔥', color: '#ef4444', bg: '#fee2e2' },
-  medium: { label: 'ปานกลาง ⚡', color: '#f59e0b', bg: '#fef3c7' },
+  medium: defaultPriority,
   low: { label: 'ปกติ 🟢', color: '#10b981', bg: '#d1fae5' },
 }
 
@@ -426,7 +428,7 @@ export const buildEventReminderEmail = (payload: EventEmailPayload, appUrl?: str
 }
 
 export const buildTodoReminderEmail = (payload: TodoEmailPayload, appUrl?: string) => {
-  const pri = priorityLabelMap[payload.priority] || priorityLabelMap.medium
+  const pri = priorityLabelMap[payload.priority] ?? defaultPriority
   const actionText = payload.isEditing ? 'อัปเดตงาน' : 'แจ้งเตือนสิ่งที่ต้องทำ'
 
   const html = wrapEmailLayout(`
